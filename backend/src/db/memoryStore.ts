@@ -6,7 +6,6 @@
 
 export class MemoryDbStore {
   users: Map<string, any> = new Map();
-  sessions: Map<string, any> = new Map();
   sesi: Map<string, any> = new Map();
   pengaturan: Map<string, any> = new Map();
   categories: Map<string, any> = new Map();

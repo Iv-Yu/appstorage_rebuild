@@ -4,6 +4,28 @@
 
 Semua perubahan penting dan riwayat rilis proyek **FieldOps IT** dicatat secara kronologis dalam file ini.
 
+## ♻️ [Belum Dirilis] — Refaktor Tahap 5.2: Konsolidasi QR Code ke `qrcode-generator` - 2026-12-28
+### Diubah & Dihapus
+- **Migrasi `MobileAccessModal` ke `qrcode-generator`** (`frontend/src/components/MobileAccessModal.tsx`): Mengganti `qrcode` (`toDataURL`) dengan vektor SVG menggunakan helper `buildQrVector()` dari `frontend/src/utils/snLabelRenderer.ts` (dengan quiet zone 1 modul agar mudah dipindai kamera ponsel).
+- **Penghapusan Dependensi Duplikat** (`package.json`, `frontend/package.json`): Menghapus `qrcode` dan `@types/qrcode`, serta memastikan `qrcode-generator` (`^2.0.4`) tercatat eksplisit di `frontend/package.json`.
+
+## ♻️ [Belum Dirilis] — Refaktor Tahap 5.1: Penghapusan Tabel Sesi Lama (`sessions`) - 2026-12-28
+### Diubah & Dihapus
+- **Penghapusan Sistem Sesi Lama (`sessions`)** (`authService.ts`, `routes/auth.ts`, `passwordResetService.ts`, `systemSetupService.ts`, `memoryStore.ts`, `authMemory.ts`):
+  - `AuthService.login()` tidak lagi menulis ke tabel `sessions` atau mengembalikan `sessionToken`; metode lama `AuthService.validateSession()` dan `AuthService.logout()` dihapus.
+  - Seluruh pembuatan, validasi, pencabutan sesi, reset kata sandi, dan diagnostik login (`runLoginDiagnostic`) kini sepenuhnya memakai tabel kanonis `sesi` (`SessionService`).
+  - Menambahkan migrasi baru idempoten `backend/src/db/migrations/26_drop_legacy_sessions_table.sql` (`DROP TABLE IF EXISTS sessions;`) yang terdaftar pada `MIGRATION_FILES` di `migrator.ts`.
+  - Kontrak HTTP API `/api/auth/*` tidak berubah.
+
+## 🧹 [Belum Dirilis] — Perapian Aman Repositori (Tahap 4) - 2026-12-28
+### Diubah & Dirapikan
+- **Penghapusan Logo Duplikat di Root (`public/logo.png`, `public/logo.webp`)**: File duplikat yang identik byte-per-byte dengan `frontend/public/` dihapus; direktori lampiran AI Studio (`public/assets/aistudio/`) dipertahankan utuh.
+- **Konfigurasi Lockfile Docker (`Dockerfile`)**: Menghapus `bun.lock*` dari perintah `COPY` di `Dockerfile` agar build Docker memakai `package-lock.json` (`bun.lock` tetap disimpan untuk lingkungan AI Studio).
+- **Penghapusan Dependensi Tidak Terpakai (`package.json`)**: Menghapus `autoprefixer` (Tailwind v4 memakai `@tailwindcss/vite`) dan `@types/qrcode-generator` (`qrcode-generator@2.0.4` sudah menyertakan `dist/qrcode.d.ts`). `react-is` tetap dipertahankan untuk `recharts`.
+- **Pengarsipan Laporan Audit (`docs/arsip/`)**: Memindahkan `audit_warna.md`, `laporan_audit_log_integrasi.md`, dan `AUDIT_REPORT.md` ke `docs/arsip/`, serta memperbarui `.dockerignore` dan `docs/STATUS.md`.
+- **Penggabungan Changelog Tunggal (`CHANGELOG.md`)**: Menghapus duplikat `docs/CHANGELOG.md` (seluruh riwayat lebih lengkap ada di `CHANGELOG.md` root) serta memperbarui `AGENTS.md` dan `README.md`.
+- **Mount `migrations` di `docker-compose.yml`**: Dibiarkan sementara sesuai permintaan sampai dapat diuji langsung pada volume MariaDB kosong di Docker lokal.
+
 ## 🔒 [Belum Dirilis] — Perbaikan Keamanan Tahap 3 (Sedang + Pengerasan) - 2026-12-28
 ### Dihapus
 - **Rute Duplikat `GET /api/auth/activity-logs` & `GET /api/auth/activity-logs/:id/details`** (`routes/auth.ts`): Dihapus karena tidak dipakai antarmuka maupun sistem eksternal serta sebelumnya dapat dibaca akun Teknisi.

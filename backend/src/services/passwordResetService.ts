@@ -548,12 +548,11 @@ export class PasswordResetService {
         [nowSql, targetUser.id]
       );
 
-      // 7. Perbarui kata sandi akun & bersihkan sesi lama
+      // 7. Perbarui kata sandi akun (pencabutan sesi aktif dilakukan pada tabel `sesi`)
       await conn.query(
         'UPDATE users SET password_hash = ?, salt = ? WHERE id = ?',
         [newHash, newSalt, targetUser.id]
       );
-      await conn.query('DELETE FROM sessions WHERE user_id = ?', [targetUser.id]);
 
       return { updated: true };
     });

@@ -324,7 +324,6 @@ router.post('/refresh', async (req: AuthenticatedRequest, res: express.Response)
 router.post('/logout', async (req: AuthenticatedRequest, res: express.Response) => {
   if (req.sessionId) {
     await SessionService.revokeSession(req.sessionId, req.user?.id);
-    await AuthService.logout(req.sessionId);
   }
 
   res.setHeader('Set-Cookie', clearSessionCookieHeaders(req));
@@ -996,8 +995,7 @@ router.post('/users/:id/reset-password', requireAuth, requireFeature('users_mana
 
     await executeQuery('UPDATE users SET password_hash = ?, salt = ? WHERE id = ?', [hash, salt, userId]);
 
-    // Hapus sesi aktif pengguna agar wajib login ulang
-    await executeQuery('DELETE FROM sessions WHERE user_id = ?', [userId]);
+    // Cabut seluruh sesi aktif pengguna agar wajib login ulang
     await SessionService.revokeAllUserSessions(String(userId), req.user?.id || 'admin');
 
     try {

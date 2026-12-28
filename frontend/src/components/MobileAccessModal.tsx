@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
-import QRCode from 'qrcode';
+import React, { useMemo, useState } from 'react';
+import { buildQrVector } from '../utils/snLabelRenderer';
 import { 
   X, 
   Smartphone, 
@@ -47,7 +47,6 @@ export const MobileAccessModal: React.FC<MobileAccessModalProps> = ({
   // Resolve current active URL or cloud shared URL
   const [selectedUrlType, setSelectedUrlType] = useState<'cloud' | 'current' | 'custom'>('cloud');
   const [customUrl, setCustomUrl] = useState('');
-  const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [isCopied, setIsCopied] = useState(false);
   const [mobileOsTab, setMobileOsTab] = useState<'android' | 'ios'>('android');
 
@@ -61,31 +60,9 @@ export const MobileAccessModal: React.FC<MobileAccessModalProps> = ({
         ? currentOrigin 
         : (customUrl || currentOrigin);
 
-  useEffect(() => {
-    if (!embedded && !isOpen) return;
-
-    let isMounted = true;
-    QRCode.toDataURL(activeTargetUrl, {
-      width: 240,
-      margin: 1,
-      color: {
-        // Pengecualian lint:colors — kontras hitam-putih QR wajib untuk keterbacaan scanner kamera
-        dark: '#0f172a',
-        light: '#ffffff'
-      }
-    })
-      .then((url) => {
-        if (isMounted) {
-          setQrDataUrl(url);
-        }
-      })
-      .catch((err) => {
-        console.error('Error generating QR code:', err);
-      });
-
-    return () => {
-      isMounted = false;
-    };
+  const qrVector = useMemo(() => {
+    if (!embedded && !isOpen) return null;
+    return buildQrVector(activeTargetUrl);
   }, [embedded, isOpen, activeTargetUrl]);
 
   if (!embedded && !isOpen) return null;
@@ -149,15 +126,26 @@ export const MobileAccessModal: React.FC<MobileAccessModalProps> = ({
           {/* Left: QR Code Box */}
           <div className="md:col-span-5 flex flex-col items-center">
             <div className="p-3 bg-white rounded-[var(--radius-inner)] border-2 border-line ui-shadow-2 relative group">
-                {qrDataUrl ? (
-                  <img 
-                    src={qrDataUrl} 
-                    alt="QR Code Akses HP" 
-                    className="w-48 h-48 rounded-[0.25rem] object-contain"
-                  />
+                {qrVector ? (
+                  <svg
+                    viewBox={`-1 -1 ${qrVector.size + 2} ${qrVector.size + 2}`}
+                    shapeRendering="crispEdges"
+                    role="img"
+                    aria-label="QR Code Akses HP"
+                    className="w-48 h-48 rounded-[0.25rem] block"
+                  >
+                    <rect
+                      x="-1"
+                      y="-1"
+                      width={qrVector.size + 2}
+                      height={qrVector.size + 2}
+                      className="fill-white"
+                    />
+                    <path d={qrVector.path} className="fill-black" />
+                  </svg>
                 ) : (
-                  <div className="w-48 h-48 flex items-center justify-center bg-inset dark:bg-elevated text-fg-muted text-xs font-mono">
-                    Memuat QR...
+                  <div className="w-48 h-48 flex items-center justify-center bg-inset dark:bg-elevated text-fg-muted text-xs font-mono text-center px-3">
+                    QR tidak tersedia
                   </div>
                 )}
                 <div className="absolute inset-0 bg-slate-950/10 opacity-0 group-hover:opacity-100 transition rounded-[0.75rem] pointer-events-none flex items-center justify-center">

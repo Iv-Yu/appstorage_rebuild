@@ -136,7 +136,7 @@ Seluruh dokumen teknis dan operasional sistem tersedia di root proyek dan direkt
 - ✍️ [**Panduan UX Writing (`docs/UX_WRITING.md`)**](./docs/UX_WRITING.md) — Konvensi bahasa menu Inggris + antarmuka Indonesia baku, istilah standar, dan pola pesan error/empty state.
 - ✅ [**Status Sistem (`docs/STATUS.md`)**](./docs/STATUS.md) — Status rilis terkini `v1.5.0`, audit keamanan, dan hasil pengujian otomatis.
 - 📊 [**Matriks Progres (`docs/PROGRESS.md`)**](./docs/PROGRESS.md) — Pelacak status penyelesaian modul dari Tahap 0 hingga rilis `v1.5.0`.
-- 📜 [**Riwayat Versi (`CHANGELOG.md`)**](./CHANGELOG.md) — Catatan rilis lengkap proyek dari `v0.1.0` hingga `v1.5.0` (tersinkron dengan [`docs/CHANGELOG.md`](./docs/CHANGELOG.md)).
+- 📜 [**Riwayat Versi (`CHANGELOG.md`)**](./CHANGELOG.md) — Catatan rilis lengkap proyek dari `v0.1.0` hingga `v1.5.0`.
 - 🛠️ [**Aturan Developer (`AGENTS.md`)**](./AGENTS.md) — Invarian keamanan mutlak dan panduan pengkodian.
 
 ---

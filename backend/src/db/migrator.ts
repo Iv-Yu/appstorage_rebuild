@@ -40,7 +40,8 @@ export const MIGRATION_FILES = [
   '22_v142_session_hardening.sql',
   '23_v142_integration_log_upgrade.sql',
   '24_v151_simplify_sn_modes.sql',
-  '25_password_reset_otp.sql'
+  '25_password_reset_otp.sql',
+  '26_drop_legacy_sessions_table.sql'
 ];
 
 /**

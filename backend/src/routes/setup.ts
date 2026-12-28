@@ -95,7 +95,7 @@ router.post('/whatsapp', requireRole(['developer']), async (req: AuthenticatedRe
 
 /**
  * POST /api/setup/test-login
- * Menguji diagnostik login bertahap (lookup user, status ACTIVE, verifikasi PBKDF2, probe tulis tabel sessions & sesi)
+ * Menguji diagnostik login bertahap (lookup user, status ACTIVE, verifikasi PBKDF2, probe tulis tabel sesi)
  */
 router.post('/test-login', requireFeature('setup_check'), async (req: AuthenticatedRequest, res: Response) => {
   try {

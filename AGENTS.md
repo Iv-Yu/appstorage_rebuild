@@ -21,7 +21,7 @@ Sebelum mengubah kode, baca dokumen otoritas yang relevan. Bila terdapat perbeda
 | `docs/PERAN_DAN_AKSES.md` | Matriks RBAC 3 peran, 19 `FeatureKey`, sesi cookie, Tier konfirmasi | Autentikasi, otorisasi, izin fitur |
 | `docs/INTEGRASI_TIKET.md` | Kontrak API Key eksternal, idempotensi tiket, & rute kabel tiket | Webhook `/api/tickets/*` & `/api/integrasi/ticket/*` |
 | `docs/SKRIP_CLI.md` | Utilitas CLI setup, pemulihan sampah, backup, & mode demo | Skrip NPM & utilitas CLI |
-| `CHANGELOG.md` & `docs/CHANGELOG.md` | Riwayat rilis tersinkron | Setiap perubahan fitur/perbaikan |
+| `CHANGELOG.md` | Riwayat rilis tunggal | Setiap perubahan fitur/perbaikan |
 
 ---
 
@@ -196,7 +196,7 @@ Bila salah satu pemeriksaan tidak dapat dijalankan (mis. tanpa akses jaringan at
 
 | Bila Anda mengubah... | Perbarui... |
 |---|---|
-| Fitur, perbaikan, atau perubahan keamanan | `CHANGELOG.md` dan `docs/CHANGELOG.md` (entri teratas, tanggal WIB, semver) |
+| Fitur, perbaikan, atau perubahan keamanan | `CHANGELOG.md` (entri teratas, tanggal WIB, semver) |
 | Komponen UI, animasi, tata letak perangkat | `docs/UI_ANIMASI.md` |
 | Token warna, radius konsentris, tema, cetak A4 | `docs/TEMA_DAN_DESAIN.md` |
 | Teks antarmuka, nama menu, pola validasi | `docs/UX_WRITING.md` |

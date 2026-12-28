@@ -63,4 +63,4 @@ Perbarui di akhir setiap fitur atau rilis. Agent membaca file ini bersama `AGENT
 
 ## Catatan kontributor
 - Seluruh rangkaian fitur, versi, dan dokumentasi hingga Versi **v1.5.0** telah disinkronkan di root (`package.json`, `CHANGELOG.md`, `README.md`, `AGENTS.md`, `DOCUMENTATION.md`, `PANDUAN_UI.md`), `frontend/` (`package.json`, `version.ts`, `theme/palette.ts`, `index.css`, `dev/PalettePreview.tsx`, `README.md`), `backend/` (`package.json`, `server.ts`, `backupService.ts`, `README.md`), `scripts/` (`lint-colors.mjs`, `check-contrast.ts`, `verify-dist.mjs`), dan seluruh dokumen di `docs/`.
-- Dokumen historis di `docs/v1.2.0/`, `docs/LEGACY_AUDIT.md`, dan bagian arsip di `AUDIT_REPORT.md` dipertahankan sebagai arsip perjalanan rilis terdahulu.
+- Dokumen historis di `docs/v1.2.0/`, `docs/LEGACY_AUDIT.md`, dan arsip audit (`docs/arsip/AUDIT_REPORT.md`, `docs/arsip/audit_warna.md`, `docs/arsip/laporan_audit_log_integrasi.md`) dipertahankan sebagai arsip perjalanan rilis terdahulu.

@@ -5,7 +5,7 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
 
-COPY package.json package-lock.json* bun.lock* ./
+COPY package.json package-lock.json* ./
 COPY frontend/package.json ./frontend/
 
 RUN npm install
@@ -22,7 +22,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 
-COPY package.json package-lock.json* bun.lock* ./
+COPY package.json package-lock.json* ./
 COPY backend/package.json ./backend/
 
 RUN npm install --omit=dev

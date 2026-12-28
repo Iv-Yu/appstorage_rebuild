@@ -5,7 +5,6 @@
 
 import crypto from 'crypto';
 import { executeQuery } from '../db/database';
-import { parseToDate, toMysqlUtcSeconds } from '../utils/timezone';
 import {
   CanonicalRole,
   FeaturePermissionsMap,
@@ -37,12 +36,6 @@ interface UserRecordRow {
   feature_permissions?: string | FeaturePermissionsMap | null;
   password_hash?: string | null;
   salt?: string | null;
-}
-
-interface LegacySessionRow {
-  session_id: string;
-  user_id: string;
-  expires_at: string;
 }
 
 export function normalizeUserRole(rawRole: UserRecordRow['role'] | string): CanonicalRole {
@@ -95,9 +88,14 @@ export class AuthService {
   }
 
   /**
-   * Login user dengan otentikasi ramah sistem internal
+   * Verifikasi kredensial akun (pembuatan sesi ditangani sepenuhnya oleh SessionService / tabel `sesi`).
    */
-  static async login(username: string, passwordAttempt: string, clientIp: string, userAgent: string): Promise<{ success: boolean; message: string; sessionToken?: string; user?: UserProfile }> {
+  static async login(
+    username: string,
+    passwordAttempt: string,
+    _clientIp?: string,
+    _userAgent?: string
+  ): Promise<{ success: boolean; message: string; user?: UserProfile }> {
     const cleanUsername = String(username).trim();
     const cleanPassword = String(passwordAttempt).trim();
 
@@ -147,17 +145,6 @@ export class AuthService {
       return { success: false, message: 'Username atau kata sandi tidak cocok.' };
     }
 
-    // Buat session ID 32-byte acak
-    const sessionId = crypto.randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 7 * 24 * 3600 * 1000); // 7 hari
-    const safeIp = sanitizeClientIp(clientIp);
-    const expiresAtSql = toMysqlUtcSeconds(expiresAt);
-
-    await executeQuery(
-      'INSERT INTO sessions (session_id, user_id, ip_address, user_agent, expires_at) VALUES (?, ?, ?, ?, ?)',
-      [sessionId, user.id, safeIp, userAgent, expiresAtSql]
-    );
-
     const profile: UserProfile = {
       id: user.id,
       username: user.username,
@@ -173,50 +160,7 @@ export class AuthService {
     return {
       success: true,
       message: 'Login berhasil.',
-      sessionToken: sessionId,
       user: profile
     };
-  }
-
-  /**
-   * Validasi token sesi dari cookie HTTP
-   */
-  static async validateSession(sessionId: string): Promise<UserProfile | null> {
-    if (!sessionId || typeof sessionId !== 'string' || sessionId.length < 32) return null;
-
-    const sessions = await executeQuery<LegacySessionRow>('SELECT * FROM sessions WHERE session_id = ?', [sessionId]);
-    const session = sessions[0];
-    if (!session) return null;
-
-    const expiresDate = parseToDate(session.expires_at);
-    if (!expiresDate || expiresDate.getTime() < Date.now()) {
-      await executeQuery('DELETE FROM sessions WHERE session_id = ?', [sessionId]);
-      return null;
-    }
-
-    const users = await executeQuery<UserRecordRow>('SELECT * FROM users WHERE id = ?', [session.user_id]);
-    const user = users[0];
-    if (!user || user.status !== 'ACTIVE') return null;
-
-    return {
-      id: user.id,
-      username: user.username,
-      name: user.name,
-      email: user.email,
-      role: normalizeUserRole(user.role),
-      department: user.department,
-      phone: user.phone || '',
-      status: user.status,
-      feature_permissions: parseFeaturePermissions(user.feature_permissions)
-    };
-  }
-
-  /**
-   * Logout user dan hapus sesi dari database
-   */
-  static async logout(sessionId: string): Promise<void> {
-    if (sessionId) {
-      await executeQuery('DELETE FROM sessions WHERE session_id = ?', [sessionId]);
-    }
   }
 }

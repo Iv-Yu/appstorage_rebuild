@@ -1025,36 +1025,29 @@ export class SystemSetupService {
     let sessionWriteOk = false;
     let sessionDetail = '';
     if (input.testSessionWrite !== false) {
-      const diagSessionId = `diag-${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
       const diagSesiId = `diag-ses-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
       const expirySql = toMysqlUtcSeconds(new Date(Date.now() + 3600 * 1000));
       const dummyHash = crypto.createHash('sha256').update(diagSesiId).digest('hex');
 
       try {
         await executeQuery(
-          'INSERT INTO sessions (session_id, user_id, ip_address, user_agent, expires_at) VALUES (?, ?, ?, ?, ?)',
-          [diagSessionId, matchedUser.id, '127.0.0.1', 'FieldOps-Diagnostic', expirySql]
-        );
-        await executeQuery(
           `INSERT INTO sesi (id, user_id, refresh_hash, device_id_hash, user_agent, ip, dibuat_pada, aktivitas_terakhir, kedaluwarsa_mutlak)
            VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW(), ?)`,
           [diagSesiId, matchedUser.id, dummyHash, dummyHash, 'FieldOps-Diagnostic', '127.0.0.1', expirySql]
         );
         sessionWriteOk = true;
-        sessionDetail = `Penulisan & pembersihan probe pada tabel sessions & sesi berhasil (format UTC: ${expirySql}).`;
+        sessionDetail = `Penulisan & pembersihan probe pada tabel sesi berhasil (format UTC: ${expirySql}).`;
       } catch (err: unknown) {
         sessionWriteOk = false;
-        sessionDetail = `Gagal menulis probe sesi ke tabel sessions/sesi: ${getErrorMessage(err)}`;
+        sessionDetail = `Gagal menulis probe sesi ke tabel sesi: ${getErrorMessage(err)}`;
       } finally {
-        await executeQuery('DELETE FROM sessions WHERE session_id = ?', [diagSessionId]).catch(() => {});
         await executeQuery('DELETE FROM sesi WHERE id = ?', [diagSesiId]).catch(() => {});
       }
     } else {
       try {
-        await executeQuery('SELECT session_id FROM sessions LIMIT 1');
         await executeQuery('SELECT id FROM sesi LIMIT 1');
         sessionWriteOk = true;
-        sessionDetail = 'Tabel sessions dan sesi tersedia dan dapat dibaca.';
+        sessionDetail = 'Tabel sesi tersedia dan dapat dibaca.';
       } catch (err: unknown) {
         sessionWriteOk = false;
         sessionDetail = `Tabel sesi bermasalah: ${getErrorMessage(err)}`;
@@ -1063,7 +1056,7 @@ export class SystemSetupService {
 
     steps.push({
       key: 'session_tables',
-      label: 'Kesiapan Tabel Sesi (sessions & sesi)',
+      label: 'Kesiapan Tabel Sesi (sesi)',
       passed: sessionWriteOk,
       detail: sessionDetail
     });
@@ -1097,7 +1090,7 @@ export class SystemSetupService {
     } else if (!passwordPassed) {
       recommendation = `Reset kata sandi akun "${matchedUser.username}" lewat "npm run setup:admin -- --username ${matchedUser.username} --force" atau menu Reset Kata Sandi.`;
     } else if (!sessionWriteOk) {
-      recommendation = 'Periksa kembali migrasi tabel sessions/sesi di MariaDB dan pastikan tipe kolom TIMESTAMP/DATETIME sesuai skema terbaru.';
+      recommendation = 'Periksa kembali migrasi tabel sesi di MariaDB dan pastikan tipe kolom TIMESTAMP/DATETIME sesuai skema terbaru.';
     } else if (!auditOk) {
       recommendation = 'Jalankan restart server agar migrasi kolom terbaru pada tabel transaksi tuntas; login utama tetap dapat berjalan.';
     }
@@ -1129,7 +1122,7 @@ export class SystemSetupService {
       {
         command: 'npm run setup:test-login',
         category: 'setup',
-        summary: 'Menguji kredensial akun, status aktif, verifikasi hash PBKDF2, dan kesiapan penulisan tabel sessions/sesi secara bertahap.',
+        summary: 'Menguji kredensial akun, status aktif, verifikasi hash PBKDF2, dan kesiapan penulisan tabel sesi secara bertahap.',
         flags: '-- --username developer --password <sandi>'
       },
       {

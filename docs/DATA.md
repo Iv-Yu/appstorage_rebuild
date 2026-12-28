@@ -220,6 +220,10 @@ Kedua berkas terdaftar di `MIGRATION_FILES` (`backend/src/db/migrator.ts`) dan d
 
 - **Indeks**: `idx_pwd_otp_user_dibuat (user_id, dibuat_pada)`, `idx_pwd_otp_user_digunakan (user_id, digunakan_pada)`, dan `idx_pwd_otp_aktif (user_id, dibatalkan_pada, digunakan_pada, kedaluwarsa_pada)`.
 
+### K. Penghapusan Tabel Sesi Lama `sessions` (`26_drop_legacy_sessions_table.sql`)
+
+Migrasi `26_drop_legacy_sessions_table.sql` menghapus tabel warisan **`sessions`** (`DROP TABLE IF EXISTS sessions;`) karena seluruh manajemen sesi login, rotasi *refresh token*, pengikat perangkat, dan pencabutan sesi kini hanya menggunakan tabel kanonik **`sesi`** melalui `SessionService`. Sesi aktif pengguna di tabel `sesi` tidak terpengaruh oleh migrasi ini.
+
 ---
 
 ## 📐 2. Aturan Mutasi Stok Atomik & Kebijakan Zona Waktu (UTC ↔ WIB)

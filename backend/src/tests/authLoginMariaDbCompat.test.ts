@@ -81,13 +81,8 @@ async function runTests() {
   try {
     // 4. AuthService.login & SessionService.createSession dengan proxy header panjang
     const loginRes = await AuthService.login(testUsername, testPassword, longForwardedFor, 'Mozilla/5.0 Test');
-    assert(loginRes.success && Boolean(loginRes.sessionToken) && loginRes.user?.username === testUsername, 'AuthService.login succeeds for setup:admin PBKDF2 account');
-
-    const storedLegacySession = loginRes.sessionToken ? memoryStore.sessions.get(loginRes.sessionToken) : null;
-    assert(
-      Boolean(storedLegacySession && storedLegacySession.ip_address.length <= 45),
-      'AuthService.login persists truncated IP <= 45 chars in sessions table'
-    );
+    assert(loginRes.success && loginRes.user?.username === testUsername, 'AuthService.login succeeds for setup:admin PBKDF2 account');
+    assert(!('sessionToken' in loginRes), 'AuthService.login no longer emits legacy sessionToken or writes to legacy sessions table');
 
     const sessionRes = await SessionService.createSession(
       loginRes.user!,
@@ -115,7 +110,7 @@ async function runTests() {
     assert(diagOk.overallSuccess === true, 'runLoginDiagnostic returns overallSuccess=true for valid active account');
     assert(
       diagOk.steps.every((s) => s.passed === true),
-      'runLoginDiagnostic passes all 6 steps including live probe write & cleanup on sessions/sesi'
+      'runLoginDiagnostic passes all 6 steps including live probe write & cleanup on sesi'
     );
     assert(
       !diagSerialized.includes(hash) && !diagSerialized.includes(salt),

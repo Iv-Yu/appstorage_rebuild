@@ -1,6 +1,6 @@
 /**
  * Auth, Sessions & Canonical Ledger Memory Query Handler (v1.4.0 Produk-Only Model)
- * (users, sessions, audit_logs, pengaturan, sesi, transaksi, transaksi_detail, sampah_hapus, token_konfirmasi)
+ * (users, audit_logs, pengaturan, sesi, transaksi, transaksi_detail, sampah_hapus, token_konfirmasi)
  */
 
 import { persistUsersToSeed } from '../memorySeed';
@@ -26,47 +26,6 @@ export function handleAuthMemoryQuery(cleanSql: string, upper: string, params: a
       return match ? [match] : [];
     }
     return Array.from(memoryStore.users.values());
-  }
-
-  // SELECT sessions
-  if (upper.startsWith('SELECT') && upper.includes('FROM SESSIONS')) {
-    if (upper.includes('WHERE SESSION_ID = ?')) {
-      const s = memoryStore.sessions.get(params[0]);
-      if (!s) return [];
-      if (new Date(s.expires_at).getTime() < Date.now()) {
-        memoryStore.sessions.delete(params[0]);
-        return [];
-      }
-      return [s];
-    }
-  }
-
-  // SESSIONS mutations
-  if (upper.startsWith('INSERT INTO SESSIONS')) {
-    memoryStore.sessions.set(params[0], {
-      session_id: params[0],
-      user_id: params[1],
-      ip_address: params[2],
-      user_agent: params[3],
-      expires_at: normalizeDbDateToIso(params[4]) || String(params[4]),
-      created_at: new Date().toISOString()
-    });
-    return { affectedRows: 1 };
-  }
-
-  if (upper.startsWith('DELETE FROM SESSIONS WHERE SESSION_ID = ?')) {
-    memoryStore.sessions.delete(params[0]);
-    return { affectedRows: 1 };
-  }
-
-  if (upper.startsWith('DELETE FROM SESSIONS WHERE USER_ID = ?')) {
-    const targetUserId = params[0];
-    for (const [sId, sess] of memoryStore.sessions.entries()) {
-      if (sess.user_id === targetUserId) {
-        memoryStore.sessions.delete(sId);
-      }
-    }
-    return { affectedRows: 1 };
   }
 
   // USERS mutations
@@ -147,9 +106,9 @@ export function handleAuthMemoryQuery(cleanSql: string, upper: string, params: a
     const user = memoryStore.users.get(target) || Array.from(memoryStore.users.values()).find(u => u.username === target || u.id === target);
     if (user) {
       memoryStore.users.delete(user.id);
-      for (const [sId, sess] of memoryStore.sessions.entries()) {
+      for (const [sId, sess] of memoryStore.sesi.entries()) {
         if (sess.user_id === user.id) {
-          memoryStore.sessions.delete(sId);
+          memoryStore.sesi.delete(sId);
         }
       }
       persistUsersToSeed();
