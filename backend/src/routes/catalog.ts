@@ -7,6 +7,7 @@ import { AuthenticatedRequest, requireAuth, requireFeature } from '../middleware
 import { CatalogService } from '../services/catalogService';
 import { ConfirmationService } from '../services/confirmationService';
 import { getPatternsFromDb } from './snPatterns';
+import { sendInternalError } from '../utils/errorUtils';
 
 const router = express.Router();
 
@@ -65,8 +66,8 @@ router.get('/jenis', requireAuth, async (_req, res) => {
   try {
     const list = await CatalogService.listJenis();
     return res.json({ success: true, jenis: list });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'GET /api/catalog/jenis');
   }
 });
 
@@ -75,8 +76,8 @@ router.get('/jenis/:id', requireAuth, async (req, res) => {
     const item = await CatalogService.getJenisById(parseInt(String(req.params.id), 10));
     if (!item) return res.status(404).json({ success: false, message: 'Jenis tidak ditemukan.' });
     return res.json({ success: true, jenis: item });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'GET /api/catalog/jenis/:id');
   }
 });
 
@@ -97,8 +98,8 @@ router.post(
       );
 
       return res.status(201).json({ success: true, message: 'Jenis berhasil dibuat.', jenis: created });
-    } catch (err: any) {
-      return res.status(500).json({ success: false, message: err.message });
+    } catch (err: unknown) {
+      return sendInternalError(res, err, 'POST /api/catalog/jenis');
     }
   }
 );
@@ -164,8 +165,8 @@ router.delete(
         return res.status(400).json(result);
       }
       return res.json(result);
-    } catch (err: any) {
-      return res.status(500).json({ success: false, message: err.message });
+    } catch (err: unknown) {
+      return sendInternalError(res, err, 'DELETE /api/catalog/jenis/:id');
     }
   }
 );
@@ -221,8 +222,8 @@ router.delete(
         return res.status(400).json(result);
       }
       return res.json(result);
-    } catch (err: any) {
-      return res.status(500).json({ success: false, message: err.message });
+    } catch (err: unknown) {
+      return sendInternalError(res, err, 'POST /api/catalog/jenis/bulk-delete');
     }
   }
 );
@@ -236,8 +237,8 @@ router.get('/jenis/:id/attributes', requireAuth, async (req, res) => {
     const jenisId = parseInt(String(req.params.id), 10);
     const atributs = await CatalogService.listAtributByJenis(jenisId);
     return res.json({ success: true, atributs });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'GET /api/catalog/atribut');
   }
 });
 
@@ -265,8 +266,8 @@ router.post(
       });
 
       return res.status(201).json({ success: true, message: 'Atribut berhasil ditambahkan.', atribut: created });
-    } catch (err: any) {
-      return res.status(500).json({ success: false, message: err.message });
+    } catch (err: unknown) {
+      return sendInternalError(res, err, 'POST /api/catalog/atribut');
     }
   }
 );
@@ -331,8 +332,8 @@ router.delete(
         return res.status(400).json(result);
       }
       return res.json(result);
-    } catch (err: any) {
-      return res.status(500).json({ success: false, message: err.message });
+    } catch (err: unknown) {
+      return sendInternalError(res, err, 'DELETE /api/catalog/atribut/:id');
     }
   }
 );
@@ -371,8 +372,8 @@ router.delete(
         return res.status(400).json(result);
       }
       return res.json(result);
-    } catch (err: any) {
-      return res.status(500).json({ success: false, message: err.message });
+    } catch (err: unknown) {
+      return sendInternalError(res, err, 'POST /api/catalog/atribut/bulk-delete');
     }
   }
 );
@@ -391,8 +392,8 @@ router.post(
 
       const option = await CatalogService.addAtributOpsi(atributId, String(nilai).trim());
       return res.status(201).json({ success: true, option });
-    } catch (err: any) {
-      return res.status(500).json({ success: false, message: err.message });
+    } catch (err: unknown) {
+      return sendInternalError(res, err, 'POST /api/catalog/atribut/:id/options');
     }
   }
 );
@@ -405,8 +406,8 @@ router.get('/tipe-stok-suggestions', requireAuth, async (_req, res) => {
   try {
     const suggestions = await CatalogService.getTipeStokSuggestions();
     return res.json({ success: true, suggestions });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'GET /api/catalog/suggestions');
   }
 });
 
@@ -421,8 +422,8 @@ router.get('/products', requireAuth, async (req, res) => {
       status: status as string
     });
     return res.json({ success: true, products: prods });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'GET /api/catalog/products');
   }
 });
 
@@ -432,8 +433,8 @@ router.get('/products/:id', requireAuth, async (req, res) => {
     const prod = await CatalogService.getProdukById(id);
     if (!prod) return res.status(404).json({ success: false, message: 'Produk tidak ditemukan.' });
     return res.json({ success: true, product: prod });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'GET /api/catalog/products/:id');
   }
 });
 
@@ -715,8 +716,8 @@ router.delete(
         return res.status(400).json(result);
       }
       return res.json(result);
-    } catch (err: any) {
-      return res.status(500).json({ success: false, message: err.message });
+    } catch (err: unknown) {
+      return sendInternalError(res, err, 'DELETE /api/catalog/products/:id');
     }
   }
 );
@@ -753,8 +754,8 @@ router.delete(
       const result = await CatalogService.deleteProduk(id, req.user!.id);
       if (!result.success) return res.status(400).json(result);
       return res.json(result);
-    } catch (err: any) {
-      return res.status(500).json({ success: false, message: err.message });
+    } catch (err: unknown) {
+      return sendInternalError(res, err, 'POST /api/catalog/products/bulk-delete');
     }
   }
 );
@@ -768,8 +769,8 @@ router.get('/labels', requireAuth, async (req, res) => {
     const jenisId = req.query.jenis_id ? parseInt(String(req.query.jenis_id), 10) : undefined;
     const labels = await CatalogService.getLabelData({ jenis_id: jenisId });
     return res.json({ success: true, labels });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'GET /api/catalog/labels');
   }
 });
 

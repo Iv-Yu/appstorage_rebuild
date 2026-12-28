@@ -10,7 +10,7 @@ import { Router, Request, Response } from 'express';
 import { AuthenticatedRequest, requireAuth, requireFeature, requireRole } from '../middleware/authMiddleware';
 import { WaGatewayId, WhatsappAlertService } from '../services/whatsappAlertService';
 import { isDeveloperRole } from '../utils/permissions';
-import { getErrorMessage } from '../utils/errorUtils';
+import { getErrorMessage, sendInternalError } from '../utils/errorUtils';
 
 const router = Router();
 
@@ -25,7 +25,7 @@ router.get('/config', requireAuth, async (req: AuthenticatedRequest, res: Respon
       config
     });
   } catch (err: unknown) {
-    res.status(500).json({ success: false, message: getErrorMessage(err) });
+    sendInternalError(res, err, 'GET /api/whatsapp/config');
   }
 });
 
@@ -82,7 +82,7 @@ router.get('/thresholds', requireAuth, async (_req: Request, res: Response) => {
       thresholds: matrix
     });
   } catch (err: unknown) {
-    res.status(500).json({ success: false, message: getErrorMessage(err) });
+    sendInternalError(res, err, 'GET /api/whatsapp/thresholds');
   }
 });
 
@@ -110,7 +110,7 @@ router.post('/evaluate', requireAuth, requireFeature('wa_alert_recipients'), asy
       evaluation
     });
   } catch (err: unknown) {
-    res.status(500).json({ success: false, message: getErrorMessage(err) });
+    sendInternalError(res, err, 'POST /api/whatsapp/evaluate');
   }
 });
 
@@ -135,10 +135,7 @@ router.post('/send', requireAuth, requireFeature('wa_alert_recipients'), async (
 
     res.json(result);
   } catch (err: unknown) {
-    res.status(500).json({
-      success: false,
-      message: getErrorMessage(err, 'Gagal mengirim alert WhatsApp.')
-    });
+    sendInternalError(res, err, 'POST /api/whatsapp/send');
   }
 });
 
@@ -177,7 +174,7 @@ router.post('/test-gateway', requireAuth, requireRole(['developer']), async (req
 });
 
 // GET /api/whatsapp/logs (Riwayat Pengiriman WA Alert)
-router.get('/logs', requireAuth, async (req: Request, res: Response) => {
+router.get('/logs', requireAuth, requireFeature('wa_alert_recipients'), async (req: Request, res: Response) => {
   try {
     const limit = parseInt(String(req.query.limit || '50'), 10);
     const logs = await WhatsappAlertService.getLogs(limit);
@@ -186,7 +183,7 @@ router.get('/logs', requireAuth, async (req: Request, res: Response) => {
       logs
     });
   } catch (err: unknown) {
-    res.status(500).json({ success: false, message: getErrorMessage(err) });
+    sendInternalError(res, err, 'GET /api/whatsapp/logs');
   }
 });
 

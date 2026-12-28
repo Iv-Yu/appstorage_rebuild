@@ -8,6 +8,7 @@ import { executeQuery } from '../db/database';
 import { AuthenticatedRequest, requireAuth, requireFeature } from '../middleware/authMiddleware';
 import { BagService } from '../services/bagService';
 import { demoModeSqlPredicate, getActiveDemoFlag, isDemoModeEnabled } from '../utils/demoMode';
+import { sendInternalError } from '../utils/errorUtils';
 
 const router = express.Router();
 
@@ -20,8 +21,8 @@ router.get('/bags', requireAuth, requireFeature('checklist'), async (_req: Authe
   try {
     const bags = await BagService.listBags();
     res.json({ success: true, bags });
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    sendInternalError(res, err, 'GET /api/checklists/bags');
   }
 });
 
@@ -83,8 +84,8 @@ router.get('/', requireAuth, requireFeature('checklist'), async (_req, res) => {
       items: typeof r.items_json === 'string' ? JSON.parse(r.items_json) : r.items_json
     }));
     res.json({ success: true, checklists });
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    sendInternalError(res, err, 'GET /api/checklists');
   }
 });
 
@@ -120,8 +121,8 @@ router.post('/', requireAuth, requireFeature('checklist'), async (req: Authentic
       message: 'Checklist perlengkapan teknisi berhasil disimpan.',
       checklistId: id
     });
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    sendInternalError(res, err, 'POST /api/checklists');
   }
 });
 

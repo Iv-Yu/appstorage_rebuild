@@ -6,6 +6,7 @@
 import express from 'express';
 import { AuthenticatedRequest, requireAuth, requireFeature } from '../middleware/authMiddleware';
 import { ImportService } from '../services/importService';
+import { sendInternalError } from '../utils/errorUtils';
 
 const router = express.Router();
 
@@ -26,8 +27,7 @@ router.get(
       );
       return res.send(buffer);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Gagal membuat template Excel.';
-      return res.status(500).json({ success: false, message });
+      return sendInternalError(res, err, 'GET /api/import/template');
     }
   }
 );
@@ -46,8 +46,7 @@ router.get(
       );
       return res.send(csvContent);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Gagal membuat template CSV.';
-      return res.status(500).json({ success: false, message });
+      return sendInternalError(res, err, 'GET /api/import/template/csv');
     }
   }
 );

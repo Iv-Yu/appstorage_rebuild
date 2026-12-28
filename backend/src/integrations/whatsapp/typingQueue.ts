@@ -3,6 +3,8 @@
  * OTP Redaction, and Serialized FIFO Background Delivery Queue.
  */
 
+import dns from 'dns/promises';
+import net from 'net';
 import { getErrorMessage } from '../../utils/errorUtils';
 
 export const DEFAULT_TYPING_MIN_WPM = 60;
@@ -93,8 +95,53 @@ function isPrivateOrLoopbackIpv4(host: string): boolean {
   return false;
 }
 
+function isPrivateOrLoopbackIpv6(rawHost: string): boolean {
+  const normalized = rawHost.toLowerCase().replace(/^\[|\]$/g, '');
+  if (net.isIP(normalized) !== 6) {
+    return false;
+  }
+
+  // Handle IPv4-mapped IPv6 addresses (e.g. ::ffff:127.0.0.1 or ::ffff:7f00:1)
+  const mappedDot = normalized.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (mappedDot) {
+    return isPrivateOrLoopbackIpv4(mappedDot[1]);
+  }
+  const mappedHex = normalized.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (mappedHex) {
+    const hi = parseInt(mappedHex[1], 16);
+    const lo = parseInt(mappedHex[2], 16);
+    const ipv4 = `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
+    return isPrivateOrLoopbackIpv4(ipv4);
+  }
+
+  if (normalized === '::' || normalized === '::1') {
+    return true;
+  }
+
+  // Unique local addresses fc00::/7 (fc00..fdff) & link-local fe80::/10 (fe80..febf)
+  const firstGroup = normalized.split(':')[0] || '0';
+  const firstVal = parseInt(firstGroup, 16);
+  if (!Number.isNaN(firstVal)) {
+    if ((firstVal & 0xfe00) === 0xfc00) return true; // fc00::/7
+    if ((firstVal & 0xffc0) === 0xfe80) return true; // fe80::/10
+  }
+
+  return false;
+}
+
+export function isPrivateOrLoopbackIp(address: string): boolean {
+  const normalized = String(address || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const version = net.isIP(normalized);
+  if (version === 4) return isPrivateOrLoopbackIpv4(normalized);
+  if (version === 6) return isPrivateOrLoopbackIpv6(normalized);
+  return false;
+}
+
+const PRIVATE_WEBHOOK_ERROR =
+  'URL endpoint gateway tidak boleh mengarah ke alamat loopback, jaringan privat, atau metadata internal.';
+
 /**
- * Validate outbound WhatsApp / Webhook URL to prevent requests to loopback,
+ * Validate outbound WhatsApp / Webhook URL syntactically to prevent requests to loopback,
  * private networks, metadata services, or non-HTTP(S) schemes.
  */
 export function validateExternalWebhookUrl(rawUrl: string): { valid: boolean; reason?: string } {
@@ -121,24 +168,59 @@ export function validateExternalWebhookUrl(rawUrl: string): { valid: boolean; re
 
   if (
     hostname === 'localhost' ||
-    hostname === '::1' ||
-    hostname === '::' ||
     hostname.endsWith('.localhost') ||
     hostname.endsWith('.local') ||
     hostname.endsWith('.internal') ||
-    hostname.startsWith('fc') ||
-    hostname.startsWith('fd') ||
-    hostname.startsWith('fe80:') ||
     hostname === 'metadata.google.internal' ||
-    isPrivateOrLoopbackIpv4(hostname)
+    isPrivateOrLoopbackIp(hostname)
   ) {
-    return {
-      valid: false,
-      reason: 'URL endpoint gateway tidak boleh mengarah ke alamat loopback, jaringan privat, atau metadata internal.'
-    };
+    return { valid: false, reason: PRIVATE_WEBHOOK_ERROR };
   }
 
   return { valid: true };
+}
+
+export type WebhookDnsLookupFn = (hostname: string) => Promise<Array<{ address: string; family: number }>>;
+
+const defaultWebhookDnsLookup: WebhookDnsLookupFn = async (hostname: string) => {
+  const results = await dns.lookup(hostname, { all: true, verbatim: true });
+  return results.map((r) => ({ address: r.address, family: r.family }));
+};
+
+/**
+ * Validate outbound WhatsApp / Webhook URL including DNS resolution check so hostnames
+ * resolving to loopback, private, link-local, or ULA IP addresses are rejected.
+ */
+export async function validateExternalWebhookUrlResolved(
+  rawUrl: string,
+  lookupFn: WebhookDnsLookupFn = defaultWebhookDnsLookup
+): Promise<{ valid: boolean; reason?: string }> {
+  const syntaxCheck = validateExternalWebhookUrl(rawUrl);
+  if (!syntaxCheck.valid) {
+    return syntaxCheck;
+  }
+
+  const hostname = new URL(String(rawUrl).trim()).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (net.isIP(hostname) !== 0) {
+    return isPrivateOrLoopbackIp(hostname)
+      ? { valid: false, reason: PRIVATE_WEBHOOK_ERROR }
+      : { valid: true };
+  }
+
+  try {
+    const records = await lookupFn(hostname);
+    if (!Array.isArray(records) || records.length === 0) {
+      return { valid: false, reason: 'Hostname endpoint gateway tidak dapat diresolusi melalui DNS.' };
+    }
+    for (const record of records) {
+      if (isPrivateOrLoopbackIp(record.address)) {
+        return { valid: false, reason: PRIVATE_WEBHOOK_ERROR };
+      }
+    }
+    return { valid: true };
+  } catch {
+    return { valid: false, reason: 'Gagal memverifikasi resolusi DNS untuk URL endpoint gateway.' };
+  }
 }
 
 export function defaultSleep(ms: number): Promise<void> {

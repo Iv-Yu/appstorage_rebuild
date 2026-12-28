@@ -4,6 +4,16 @@
 
 Semua perubahan penting dan riwayat rilis proyek **FieldOps IT** dicatat secara kronologis dalam file ini.
 
+## 🔒 [Belum Dirilis] — Perbaikan Keamanan Tahap 3 (Sedang + Pengerasan) - 2026-12-28
+### Dihapus
+- **Rute Duplikat `GET /api/auth/activity-logs` & `/:id/details`** (`routes/auth.ts`): Dihapus karena tidak dipakai dan sebelumnya terbuka untuk Teknisi.
+
+### Diperbaiki & Diperkeras
+- **Hierarki Peran Manajemen Akun** (`permissions.ts`, `routes/auth.ts`): Menambahkan `canManageRole()` pada seluruh aksi `/api/auth/users/*` (non-Admin dengan `users_manage` tidak dapat mengelola atau mempromosikan akun Admin/Developer).
+- **RBAC Log WhatsApp** (`routes/whatsapp.ts`): `GET /api/whatsapp/logs` dilindungi `requireFeature('wa_alert_recipients')`.
+- **Anti-SSRF Webhook & Redirect** (`typingQueue.ts`, `fonnte.ts`): Domain sah berawalan `fc`/`fd` tidak lagi diblokir; validasi IPv6 ULA & IPv4-mapped memakai `net.isIP`, resolusi DNS diperiksa (`validateExternalWebhookUrlResolved`), dan `FonnteProvider` memakai `redirect: 'manual'` serta menolak respons `3xx`.
+- **CSP, HSTS Kondisional, & Error 500 Generik** (`securityHeaders.ts`, `server.ts`, `errorUtils.ts`, `routes/*.ts`): Menambahkan header `Content-Security-Policy`, `Strict-Transport-Security` khusus HTTPS, dan `sendInternalError()` pada respons HTTP 500 di seluruh router.
+
 ## 🔒 [Belum Dirilis] — Perbaikan Keamanan Tahap 2 (Tinggi) - 2026-12-28
 ### Diperbaiki
 - **Rate Limiter Anti-Spoofing & Batas per Username** (`rateLimitMiddleware.ts`, `server.ts`, `routes/auth.ts`): Memakai `req.ip` (bukan `X-Forwarded-For` mentah), default `trust proxy = 'loopback'` (env `TRUST_PROXY`), dan batas 5 gagal login / 15 menit per username (HTTP `429`).

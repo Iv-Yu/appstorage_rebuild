@@ -7,6 +7,7 @@ import express from 'express';
 import { AuthenticatedRequest, requireAuth, requireFeature } from '../middleware/authMiddleware';
 import { ActivityLogService } from '../services/activityLogService';
 import { isWarehouseManager } from '../utils/permissions';
+import { sendInternalError } from '../utils/errorUtils';
 
 const router = express.Router();
 
@@ -38,8 +39,8 @@ router.get('/', requireAuth, async (req: AuthenticatedRequest, res: express.Resp
     });
 
     return res.json({ success: true, transactions });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'GET /api/activities');
   }
 });
 
@@ -47,8 +48,8 @@ router.get('/:id/details', requireAuth, async (req: express.Request, res: expres
   try {
     const details = await ActivityLogService.getActivityDetails(String(req.params.id));
     return res.json({ success: true, details });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'GET /api/activities/:id/details');
   }
 });
 

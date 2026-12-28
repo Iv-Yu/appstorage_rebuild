@@ -18,8 +18,9 @@ import {
   createRateLimiter,
   recordUsernameLoginFailure
 } from '../middleware/rateLimitMiddleware';
-import { getErrorMessage } from '../utils/errorUtils';
+import { getErrorMessage, sendInternalError } from '../utils/errorUtils';
 import {
+  canManageRole,
   FEATURE_CATALOG,
   FeaturePermissionsMap,
   isDeveloperRole,
@@ -312,7 +313,7 @@ router.post('/refresh', async (req: AuthenticatedRequest, res: express.Response)
       absoluteExpiry: result.absoluteExpiry
     });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'POST /api/auth/refresh');
   }
 });
 
@@ -352,7 +353,7 @@ router.get('/sessions', requireAuth, async (req: AuthenticatedRequest, res: expr
       }
     });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'GET /api/auth/sessions');
   }
 });
 
@@ -382,7 +383,7 @@ router.delete('/sessions/:sessionId', requireAuth, async (req: AuthenticatedRequ
         : 'Sesi perangkat tersebut berhasil dicabut.'
     });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'DELETE /api/auth/sessions/:sessionId');
   }
 });
 
@@ -409,7 +410,7 @@ router.post('/sessions/revoke-all', requireAuth, async (req: AuthenticatedReques
         : `Anda telah keluar dari seluruh perangkat (${revokedCount} sesi dicabut).`
     });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'POST /api/auth/sessions/revoke-all');
   }
 });
 
@@ -430,7 +431,7 @@ router.get('/actors', requireAuth, requireRole(['developer', 'admin']), async (_
       }));
     return res.json({ success: true, actors: active });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'GET /api/auth/actors');
   }
 });
 
@@ -450,7 +451,7 @@ router.get('/users', requireAuth, requireFeature('users_manage'), async (_req, r
     }));
     return res.json({ success: true, users: normalized });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'GET /api/auth/users');
   }
 });
 
@@ -472,23 +473,23 @@ router.post('/users/:id/approve', requireAuth, requireFeature('users_manage'), a
     }
 
     const targetRole = normalizeUserRole(targetUser.role);
-    if (isDeveloperRole(targetRole) && !isDeveloperRole(req.user?.role)) {
+    if (!canManageRole(req.user?.role, targetRole)) {
       return res.status(403).json({
         success: false,
-        message: 'Akses Ditolak: Admin hanya dapat menyetujui akun Admin dan Teknisi.'
+        message: 'Akses Ditolak: Anda tidak memiliki kewenangan untuk menyetujui akun dengan peran lebih tinggi.'
       });
     }
 
     const requestedRoleRaw = req.body?.role ? String(req.body.role).trim().toLowerCase() : null;
     let finalRole = targetRole;
     if (requestedRoleRaw) {
-      if ((requestedRoleRaw === 'developer' || requestedRoleRaw === 'superadmin') && !isDeveloperRole(req.user?.role)) {
+      const nextRole = normalizeRole(requestedRoleRaw);
+      if (!canManageRole(req.user?.role, nextRole)) {
         return res.status(403).json({
           success: false,
-          message: 'Akses Ditolak: Admin tidak dapat menaikkan peran akun menjadi Developer.'
+          message: 'Akses Ditolak: Anda tidak dapat menaikkan peran akun melebihi peran Anda.'
         });
       }
-      const nextRole = normalizeRole(requestedRoleRaw);
       finalRole = nextRole;
       await executeQuery('UPDATE users SET status = ?, role = ? WHERE id = ?', ['ACTIVE', nextRole, userId]);
     } else {
@@ -510,7 +511,7 @@ router.post('/users/:id/approve', requireAuth, requireFeature('users_manage'), a
       message: `Akun "${targetUser.username}" (${targetUser.name}) berhasil disetujui dan kini AKTIF.`
     });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'POST /api/auth/users/:id/approve');
   }
 });
 
@@ -531,10 +532,10 @@ router.post('/users/:id/reject', requireAuth, requireFeature('users_manage'), as
       return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
     }
 
-    if (isDeveloperRole(targetUser.role) && !isDeveloperRole(req.user?.role)) {
+    if (!canManageRole(req.user?.role, targetUser.role)) {
       return res.status(403).json({
         success: false,
-        message: 'Akses Ditolak: Hanya peran Developer yang dapat mengelola akun Developer.'
+        message: 'Akses Ditolak: Anda tidak memiliki kewenangan untuk mengelola akun dengan peran lebih tinggi.'
       });
     }
 
@@ -555,7 +556,7 @@ router.post('/users/:id/reject', requireAuth, requireFeature('users_manage'), as
       message: `Pendaftaran akun "${targetUser.username}" telah ditolak.`
     });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'POST /api/auth/users/:id/reject');
   }
 });
 
@@ -585,10 +586,10 @@ router.post('/users/:id/status', requireAuth, requireFeature('users_manage'), as
       return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
     }
 
-    if (isDeveloperRole(target.role) && !isDeveloperRole(req.user?.role)) {
+    if (!canManageRole(req.user?.role, target.role)) {
       return res.status(403).json({
         success: false,
-        message: 'Akses Ditolak: Hanya peran Developer yang dapat mengubah status akun Developer.'
+        message: 'Akses Ditolak: Anda tidak memiliki kewenangan untuk mengubah status akun dengan peran lebih tinggi.'
       });
     }
 
@@ -609,7 +610,7 @@ router.post('/users/:id/status', requireAuth, requireFeature('users_manage'), as
       message: `Status pengguna berhasil diperbarui menjadi ${status}.`
     });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'POST /api/auth/users/:id/status');
   }
 });
 
@@ -675,7 +676,7 @@ router.put('/users/:id/features', requireAuth, requireRole(['developer']), async
       feature_permissions: nextMap
     });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'PUT /api/auth/users/:id/features');
   }
 });
 
@@ -700,8 +701,11 @@ router.delete('/users/:id', requireAuth, requireFeature('users_manage'), async (
       return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
     }
 
-    if (isDeveloperRole(target.role) && !isDeveloperRole(req.user?.role)) {
-      return res.status(403).json({ success: false, message: 'Hanya peran Developer yang dapat mengelola akun Developer.' });
+    if (!canManageRole(req.user?.role, target.role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Akses Ditolak: Anda tidak memiliki kewenangan untuk menghapus akun dengan peran lebih tinggi.'
+      });
     }
 
     await executeQuery('DELETE FROM users WHERE id = ?', [userId]);
@@ -721,7 +725,7 @@ router.delete('/users/:id', requireAuth, requireFeature('users_manage'), async (
       message: `Akun "${target.username}" berhasil dihapus secara permanen.`
     });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'DELETE /api/auth/users/:id');
   }
 });
 
@@ -752,14 +756,13 @@ router.post('/users', requireAuth, requireFeature('users_manage'), async (req: A
       });
     }
 
-    if ((rawRequestedRole === 'developer' || rawRequestedRole === 'superadmin') && !isDeveloperRole(req.user?.role)) {
+    const targetRole = normalizeRole(rawRequestedRole);
+    if (!canManageRole(req.user?.role, targetRole)) {
       return res.status(403).json({
         success: false,
-        message: 'Akses Ditolak: Admin hanya dapat membuat akun dengan peran Admin atau Teknisi.'
+        message: 'Akses Ditolak: Anda tidak memiliki kewenangan untuk membuat akun dengan peran lebih tinggi.'
       });
     }
-
-    const targetRole = normalizeRole(rawRequestedRole);
 
     const existing = await executeQuery<{ id: string }>('SELECT id FROM users WHERE username = ? OR email = ?', [cleanUsername, cleanEmail]);
     if (existing && existing.length > 0) {
@@ -929,10 +932,10 @@ router.patch('/users/:id/phone', requireAuth, requireFeature('users_manage'), as
       return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
     }
 
-    if (isDeveloperRole(target.role) && !isDeveloperRole(req.user?.role)) {
+    if (!canManageRole(req.user?.role, target.role)) {
       return res.status(403).json({
         success: false,
-        message: 'Hanya peran Developer yang dapat mengubah nomor WhatsApp akun Developer.'
+        message: 'Akses Ditolak: Anda tidak memiliki kewenangan untuk mengubah nomor WhatsApp akun dengan peran lebih tinggi.'
       });
     }
 
@@ -954,7 +957,7 @@ router.patch('/users/:id/phone', requireAuth, requireFeature('users_manage'), as
       phone: normalizedPhone
     });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'PATCH /api/auth/users/:id/phone');
   }
 });
 
@@ -981,9 +984,12 @@ router.post('/users/:id/reset-password', requireAuth, requireFeature('users_mana
       return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
     }
 
-    // Admin tidak boleh mereset password akun Developer
-    if (isDeveloperRole(target.role) && !isDeveloperRole(req.user?.role)) {
-      return res.status(403).json({ success: false, message: 'Hanya peran Developer yang dapat mereset kata sandi akun Developer.' });
+    // Batasi reset sandi berdasarkan hierarki peran
+    if (!canManageRole(req.user?.role, target.role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Akses Ditolak: Anda tidak memiliki kewenangan untuk mereset kata sandi akun dengan peran lebih tinggi.'
+      });
     }
 
     const { hash, salt } = AuthService.hashPassword(String(newPassword).trim());
@@ -1009,7 +1015,7 @@ router.post('/users/:id/reset-password', requireAuth, requireFeature('users_mana
       message: `Kata sandi akun "${target.username}" (${target.name}) berhasil direset!`
     });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'POST /api/auth/users/:id/reset-password');
   }
 });
 
@@ -1037,7 +1043,7 @@ router.post('/confirm-token', requireAuth, async (req: AuthenticatedRequest, res
 
     return res.json(result);
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'POST /api/auth/confirm-token');
   }
 });
 
@@ -1056,8 +1062,11 @@ router.get('/users/:id/sessions', requireAuth, requireFeature('users_manage'), a
     if (!target) {
       return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
     }
-    if (isDeveloperRole(target.role) && !isDeveloperRole(req.user?.role)) {
-      return res.status(403).json({ success: false, message: 'Hanya peran Developer yang dapat melihat sesi akun Developer.' });
+    if (!canManageRole(req.user?.role, target.role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Akses Ditolak: Anda tidak memiliki kewenangan untuk melihat sesi akun dengan peran lebih tinggi.'
+      });
     }
 
     const sessions = await SessionService.listActiveSessions(targetUserId, req.sessionId);
@@ -1072,7 +1081,7 @@ router.get('/users/:id/sessions', requireAuth, requireFeature('users_manage'), a
       }
     });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'GET /api/auth/users/:id/sessions');
   }
 });
 
@@ -1092,8 +1101,11 @@ router.delete('/users/:id/sessions/:sessionId', requireAuth, requireFeature('use
     if (!target) {
       return res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
     }
-    if (isDeveloperRole(target.role) && !isDeveloperRole(req.user?.role)) {
-      return res.status(403).json({ success: false, message: 'Hanya peran Developer yang dapat mencabut sesi akun Developer.' });
+    if (!canManageRole(req.user?.role, target.role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Akses Ditolak: Anda tidak memiliki kewenangan untuk mencabut sesi akun dengan peran lebih tinggi.'
+      });
     }
 
     const revoked = await SessionService.revokeUserSessionByAdmin(targetSessionId, targetUserId, req.user!.id);
@@ -1108,7 +1120,7 @@ router.delete('/users/:id/sessions/:sessionId', requireAuth, requireFeature('use
       message: 'Sesi perangkat pengguna berhasil dicabut.'
     });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'DELETE /api/auth/users/:id/sessions/:sessionId');
   }
 });
 
@@ -1124,8 +1136,11 @@ router.post('/users/:id/revoke-sessions', requireAuth, requireFeature('users_man
       [targetUserId]
     );
     const target = users && users[0];
-    if (target && isDeveloperRole(target.role) && !isDeveloperRole(req.user?.role)) {
-      return res.status(403).json({ success: false, message: 'Hanya peran Developer yang dapat mencabut sesi akun Developer.' });
+    if (target && !canManageRole(req.user?.role, target.role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Akses Ditolak: Anda tidak memiliki kewenangan untuk mencabut sesi akun dengan peran lebih tinggi.'
+      });
     }
 
     const revokedCount = await SessionService.revokeAllUserSessions(targetUserId, req.user!.id);
@@ -1138,7 +1153,7 @@ router.post('/users/:id/revoke-sessions', requireAuth, requireFeature('users_man
       message: `Berhasil mencabut ${revokedCount} sesi aktif untuk pengguna tersebut.`
     });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'POST /api/auth/users/:id/revoke-sessions');
   }
 });
 
@@ -1151,7 +1166,7 @@ router.get('/settings', requireAuth, requireFeature('security_audit'), async (_r
     const settings = await SettingService.getAll();
     return res.json({ success: true, settings });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'GET /api/auth/settings');
   }
 });
 
@@ -1177,7 +1192,7 @@ router.put('/settings/:key', requireAuth, requireFeature('security_audit'), asyn
 
     return res.json({ success: true, message: `Pengaturan "${key}" berhasil diperbarui.` });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'PUT /api/auth/settings/:key');
   }
 });
 
@@ -1210,44 +1225,7 @@ router.get('/user-logs', requireAuth, requireFeature('users_manage'), async (req
 
     return res.json({ success: true, logs });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
-  }
-});
-
-/**
- * GET /api/auth/activity-logs
- * Mengambil log transaksi & mutasi dengan ID Aktivitas (AKT-YYYYMMDD-NNNN)
- */
-router.get('/activity-logs', requireAuth, async (req: AuthenticatedRequest, res: express.Response) => {
-  try {
-    const { action, actorId, dateFrom, dateTo, limit, offset } = req.query;
-
-    const logs = await ActivityLogService.getLogs({
-      action: action as string,
-      actorId: actorId as string,
-      dateFrom: dateFrom as string,
-      dateTo: dateTo as string,
-      limit: limit ? parseInt(limit as string, 10) : 50,
-      offset: offset ? parseInt(offset as string, 10) : 0
-    });
-
-    return res.json({ success: true, logs });
-  } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
-  }
-});
-
-/**
- * GET /api/auth/activity-logs/:id/details
- * Mengambil detail item dalam transaksi log
- */
-router.get('/activity-logs/:id/details', requireAuth, async (req: AuthenticatedRequest, res: express.Response) => {
-  try {
-    const id = String(req.params.id);
-    const details = await ActivityLogService.getActivityDetails(id);
-    return res.json({ success: true, details });
-  } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'GET /api/auth/user-logs');
   }
 });
 
@@ -1260,7 +1238,7 @@ router.get('/trash', requireAuth, requireFeature('security_audit'), async (_req,
     const list = await TrashService.listTrash();
     return res.json({ success: true, trash: list });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'GET /api/auth/trash');
   }
 });
 
@@ -1273,7 +1251,7 @@ router.post('/trash/purge', requireAuth, requireFeature('security_audit'), async
     const result = await TrashService.purgeExpiredTrash();
     return res.json({ success: true, purgedCount: result.purgedCount });
   } catch (err: unknown) {
-    return res.status(500).json({ success: false, message: getErrorMessage(err) });
+    return sendInternalError(res, err, 'POST /api/auth/trash/purge');
   }
 });
 

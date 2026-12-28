@@ -9,6 +9,7 @@ import { CatalogService } from '../services/catalogService';
 import { ActivityLogService } from '../services/activityLogService';
 import { SettingService } from '../services/settingService';
 import { sanitizeFormulaInput } from '../utils/security';
+import { sendInternalError } from '../utils/errorUtils';
 import {
   APP_TIMEZONE,
   formatWibDateTime,
@@ -332,8 +333,8 @@ router.get('/weekly', requireAuth, requireFeature('reports_view'), async (req, r
       dailyTrendWib: Array.from(dailyMap.values()),
       transactions
     });
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    sendInternalError(res, err, 'GET /api/reports/weekly');
   }
 });
 
@@ -390,8 +391,8 @@ router.get('/export/csv', requireAuth, requireFeature('reports_export'), async (
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename=fieldops-inventory-${getWibDateKey(new Date())}.csv`);
     res.send(csvContent);
-  } catch (err: any) {
-    res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    sendInternalError(res, err, 'GET /api/reports/export');
   }
 });
 

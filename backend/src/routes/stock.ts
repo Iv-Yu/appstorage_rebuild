@@ -9,6 +9,7 @@ import { CableStockService } from '../services/cableStockService';
 import { ConfirmationService } from '../services/confirmationService';
 import { StockService } from '../services/stockService';
 import { isFeatureEnabled } from '../utils/permissions';
+import { sendInternalError } from '../utils/errorUtils';
 
 const router = express.Router();
 
@@ -17,8 +18,8 @@ router.get('/search', requireAuth, async (req, res) => {
     const q = req.query.q ? String(req.query.q) : '';
     const items = await StockService.searchStockItems(q);
     return res.json({ success: true, items });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'GET /api/stock/search');
   }
 });
 
@@ -27,8 +28,8 @@ router.get('/check-id/:kode_id', requireAuth, async (req, res) => {
     const kodeId = String(req.params.kode_id);
     const result = await StockService.checkDuplicateKodeId(kodeId);
     return res.json({ success: true, ...result });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'GET /api/stock/check-id/:kode_id');
   }
 });
 
@@ -50,8 +51,7 @@ router.get('/sn-labels', requireAuth, async (req, res) => {
     });
     return res.json({ success: true, items });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memuat daftar label SN.';
-    return res.status(500).json({ success: false, message });
+    return sendInternalError(res, err, 'GET /api/stock/labels');
   }
 });
 
@@ -90,8 +90,8 @@ router.get('/products/:id/items', requireAuth, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Produk tidak ditemukan.' });
     }
     return res.json({ success: true, ...data });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'GET /api/stock/products');
   }
 });
 
@@ -355,8 +355,8 @@ router.get(
       const search = req.query.search ? String(req.query.search) : undefined;
       const data = await StockService.listArsip({ search });
       return res.json({ success: true, items: data });
-    } catch (err: any) {
-      return res.status(500).json({ success: false, message: err.message });
+    } catch (err: unknown) {
+      return sendInternalError(res, err, 'GET /api/stock/items');
     }
   }
 );
@@ -464,8 +464,8 @@ router.delete(
         return res.status(400).json(result);
       }
       return res.json(result);
-    } catch (err: any) {
-      return res.status(500).json({ success: false, message: err.message });
+    } catch (err: unknown) {
+      return sendInternalError(res, err, 'DELETE /api/stock/items/:id');
     }
   }
 );
@@ -504,8 +504,8 @@ router.delete(
         return res.status(400).json(result);
       }
       return res.json(result);
-    } catch (err: any) {
-      return res.status(500).json({ success: false, message: err.message });
+    } catch (err: unknown) {
+      return sendInternalError(res, err, 'POST /api/stock/items/bulk-delete');
     }
   }
 );
@@ -552,8 +552,8 @@ router.delete(
         return res.status(400).json(result);
       }
       return res.json(result);
-    } catch (err: any) {
-      return res.status(500).json({ success: false, message: err.message });
+    } catch (err: unknown) {
+      return sendInternalError(res, err, 'DELETE /api/stock/jumlah');
     }
   }
 );
@@ -596,8 +596,8 @@ router.delete(
         return res.status(400).json(result);
       }
       return res.json(result);
-    } catch (err: any) {
-      return res.status(500).json({ success: false, message: err.message });
+    } catch (err: unknown) {
+      return sendInternalError(res, err, 'POST /api/stock/jumlah/bulk-delete');
     }
   }
 );
@@ -924,8 +924,8 @@ router.get('/cable/alerts/deficit', requireAuth, async (req, res) => {
     const produkId = req.query.produk_id ? parseInt(String(req.query.produk_id), 10) : undefined;
     const alerts = await CableStockService.listDeficitAlerts(produkId);
     return res.json({ success: true, alerts });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'GET /api/stock/alerts');
   }
 });
 

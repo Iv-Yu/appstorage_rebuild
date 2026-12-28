@@ -7,6 +7,7 @@ import express from 'express';
 import { AuthenticatedRequest, requireAuth, requireFeature } from '../middleware/authMiddleware';
 import { StockService } from '../services/stockService';
 import { ConfirmationService } from '../services/confirmationService';
+import { sendInternalError } from '../utils/errorUtils';
 
 const router = express.Router();
 
@@ -14,8 +15,8 @@ router.get('/', requireAuth, async (_req, res) => {
   try {
     const list = await StockService.listBoxes();
     return res.json({ success: true, boxes: list });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'GET /api/boxes');
   }
 });
 
@@ -35,8 +36,8 @@ router.get('/:id', requireAuth, async (req, res) => {
     }
 
     return res.json({ success: true, ...contents });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'GET /api/boxes/:id');
   }
 });
 
@@ -123,8 +124,8 @@ router.delete(
         return res.status(400).json(result);
       }
       return res.json(result);
-    } catch (err: any) {
-      return res.status(500).json({ success: false, message: err.message });
+    } catch (err: unknown) {
+      return sendInternalError(res, err, 'DELETE /api/boxes/:id');
     }
   }
 );
@@ -163,8 +164,8 @@ router.delete(
         return res.status(400).json(result);
       }
       return res.json(result);
-    } catch (err: any) {
-      return res.status(500).json({ success: false, message: err.message });
+    } catch (err: unknown) {
+      return sendInternalError(res, err, 'POST /api/boxes/bulk-delete');
     }
   }
 );

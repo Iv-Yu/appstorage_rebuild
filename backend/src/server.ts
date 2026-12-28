@@ -10,6 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import { PROJECT_ROOT_DIR, initDatabase, loadLayeredEnv } from './db/database';
 import { authenticate, verifyCookieOrigin } from './middleware/authMiddleware';
+import { applySecurityHeaders } from './middleware/securityHeaders';
 import { apiErrorLogger, apiNotFoundLogger, attachRequestContext } from './middleware/requestLogger';
 import { logDatabaseFallbackIfActive, pruneOldIntegrationLogs } from './services/integrationLogService';
 import authRoutes from './routes/auth';
@@ -44,14 +45,8 @@ async function startServer() {
   app.set('trust proxy', trustProxySetting);
   const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
-  // Security Headers Middleware (SEC-05)
-  app.use((_req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-    res.setHeader('X-XSS-Protection', '1; mode=block');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    next();
-  });
+  // Security Headers Middleware (SEC-05 + CSP + HTTPS-only HSTS)
+  app.use(applySecurityHeaders);
 
   // Pasang Request ID & Pencatat Request API sebelum JSON parser agar JSON rusak juga tercatat
   app.use(attachRequestContext);

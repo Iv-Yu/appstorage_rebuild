@@ -28,8 +28,8 @@ import {
   parseExternalStockLimit,
   queryExternalIntegrationStockWithTrace
 } from '../services/ticketInventoryService';
+import { getErrorMessage, sendInternalError } from '../utils/errorUtils';
 import { WhatsappAlertService } from '../services/whatsappAlertService';
-import { getErrorMessage } from '../utils/errorUtils';
 import { parseToDate } from '../utils/timezone';
 import { demoModeSqlPredicate, isDemoModeEnabled } from '../utils/demoMode';
 
@@ -474,7 +474,7 @@ async function handleUnifiedIntegrationStockRead(req: express.Request, res: expr
       errorStack: errStack,
       message: `Pembacaan stok integrasi gagal (500): ${errMsg}`
     });
-    return res.status(500).json({ ok: false, code: 'INTERNAL_ERROR', message: errMsg });
+    return sendInternalError(res, err, 'GET /api/integrasi/ticket/stok', { useOkField: true, code: 'INTERNAL_ERROR' });
   }
 }
 
@@ -674,7 +674,7 @@ router.get('/jenis-kabel', async (req, res) => {
       errorStack: errStack,
       message: `GET /api/integrasi/ticket/jenis-kabel gagal (500): ${errMsg}`
     });
-    return res.status(500).json({ ok: false, code: 'INTERNAL_ERROR', message: errMsg });
+    return sendInternalError(res, err, 'GET /api/integrasi/ticket/jenis-kabel', { useOkField: true, code: 'INTERNAL_ERROR' });
   }
 });
 
@@ -941,7 +941,7 @@ router.post('/pemakaian-kabel', async (req, res) => {
       isDemo: Number(auth.keyRecord?.is_demo || 0) === 1,
       message: msg
     });
-    return res.status(500).json({ ok: false, code: 'INTERNAL_ERROR', message: msg });
+    return sendInternalError(res, err, 'POST /api/integrasi/ticket/pemakaian-kabel', { useOkField: true, code: 'INTERNAL_ERROR' });
   }
 });
 
@@ -1031,8 +1031,8 @@ router.delete('/pemakaian-kabel/:ticket_id', async (req, res) => {
       reverted_count: revertedList.length,
       reverted_transactions: revertedList
     });
-  } catch (err) {
-    return res.status(500).json({ ok: false, code: 'INTERNAL_ERROR', message: getErrorMessage(err) });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'DELETE /api/integrasi/ticket/pemakaian-kabel', { useOkField: true, code: 'INTERNAL_ERROR' });
   }
 });
 

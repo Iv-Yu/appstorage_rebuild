@@ -36,6 +36,8 @@ Selain wewenang bawaan per peran di atas, peran **`developer`** dapat menyalakan
 - Tombol **Reset ke Bawaan Peran** menghapus seluruh override (`null`) agar akun kembali mengikuti hak akses bawaan perannya.
 - Sejak **v1.2.8.5**, setiap aktivitas login, logout, pencabutan sesi, token reuse, dan aksi manajemen akun (`buat_akun`, `setujui_akun`, `tolak_akun`, `ubah_status_akun`, `ubah_akses_fitur`, `reset_sandi`, `ubah_nomor_wa`, `hapus_akun`) dipisahkan dari *Riwayat Barang Masuk & Keluar* ke tab **`Activity Logs`** di dalam kartu **User Accounts** (`GET /api/auth/user-logs`, memerlukan izin fitur `users_manage` — dimiliki `admin` & `developer`).
 - Hak istimewa tingkat sistem (`Atur Fitur`, `Dual WA Gateway`, pengelolaan akun `developer`) **tidak** dapat didelegasikan ke peran non-developer.
+- Seluruh aksi manajemen akun (`/api/auth/users` dan `/api/auth/users/:id/*`) menegakkan hierarki peran (`canManageRole()`: `technician < admin < developer`), sehingga akun `technician` yang diberi override `users_manage` tetap **tidak** dapat membuat, menyetujui, menaikkan peran, mengubah status/nomor WA, mereset sandi, mengelola sesi, atau menghapus akun `admin` maupun `developer`.
+- `GET /api/whatsapp/logs` memerlukan izin fitur `wa_alert_recipients` (`admin` & `developer` secara default).
 
 > **Catatan Aturan Khusus**:
 > - Penghapusan tunggal maupun massal **Kategori (`jenis`)**, **Atribut**, **Produk**, dan **Storage Box** selalu melalui pengecekan prasyarat di backend: sistem **menolak hapus (HTTP 400)** jika masih terdapat stok aktif atau produk aktif yang memakainya.

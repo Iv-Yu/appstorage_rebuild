@@ -7,6 +7,7 @@
 import express from 'express';
 import { requireAuth, requireFeature, AuthenticatedRequest } from '../middleware/authMiddleware';
 import { executeQuery } from '../db/database';
+import { sendInternalError } from '../utils/errorUtils';
 
 const router = express.Router();
 
@@ -119,8 +120,8 @@ router.get('/', async (_req, res) => {
   try {
     const patterns = await getPatternsFromDb();
     return res.json({ success: true, patterns });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'GET /api/sn-patterns');
   }
 });
 
@@ -182,8 +183,8 @@ router.post('/', requireAuth, requireFeature('sn_patterns'), async (req: Authent
     await savePatternsToDb(currentList);
 
     return res.json({ success: true, message: 'Pola SN berhasil ditambahkan.', pattern: newPattern });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'POST /api/sn-patterns');
   }
 });
 
@@ -235,8 +236,8 @@ router.put('/:id', requireAuth, requireFeature('sn_patterns'), async (req: Authe
 
     await savePatternsToDb(currentList);
     return res.json({ success: true, message: 'Pola SN berhasil diperbarui.', pattern: currentList[idx] });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'PUT /api/sn-patterns/:id');
   }
 });
 
@@ -256,8 +257,8 @@ router.delete('/:id', requireAuth, requireFeature('sn_patterns'), async (req: Au
 
     await savePatternsToDb(filtered);
     return res.json({ success: true, message: 'Pola SN berhasil dihapus.' });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return sendInternalError(res, err, 'DELETE /api/sn-patterns/:id');
   }
 });
 

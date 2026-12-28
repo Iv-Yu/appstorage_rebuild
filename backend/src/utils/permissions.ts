@@ -235,6 +235,24 @@ export function isRoleAllowed(userRole: string, allowedRoles: readonly UserRole[
   return allowedRoles.some((r) => normalizeRole(r) === normalized);
 }
 
+const ROLE_HIERARCHY_RANK: Record<CanonicalRole, number> = {
+  technician: 1,
+  admin: 2,
+  developer: 3
+};
+
+/**
+ * Hierarki pengelolaan akun:
+ * - developer (3) dapat mengelola developer, admin, dan technician
+ * - admin (2) dapat mengelola admin dan technician (tidak developer)
+ * - technician (1) dengan override users_manage hanya dapat mengelola technician
+ */
+export function canManageRole(actorRole?: string | null, targetRole?: string | null): boolean {
+  const actorRank = ROLE_HIERARCHY_RANK[normalizeRole(actorRole)];
+  const targetRank = ROLE_HIERARCHY_RANK[normalizeRole(targetRole)];
+  return actorRank >= targetRank;
+}
+
 export function parseFeaturePermissions(raw?: string | FeaturePermissionsMap | null): FeaturePermissionsMap {
   if (!raw) return {};
   if (typeof raw === 'object') {

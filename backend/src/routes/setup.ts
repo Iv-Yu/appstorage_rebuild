@@ -10,7 +10,7 @@ import { SystemSetupService } from '../services/systemSetupService';
 import { DemoDataService } from '../services/demoDataService';
 import { ActivityLogService } from '../services/activityLogService';
 import { isDemoModeEnabled, setDemoModeEnabled } from '../utils/demoMode';
-import { getErrorMessage } from '../utils/errorUtils';
+import { getErrorMessage, sendInternalError } from '../utils/errorUtils';
 
 const router = Router();
 
@@ -34,10 +34,7 @@ router.get('/status', requireFeature('setup_check'), async (_req: AuthenticatedR
       cliScripts
     });
   } catch (err: unknown) {
-    res.status(500).json({
-      success: false,
-      message: getErrorMessage(err, 'Gagal membaca status konfigurasi sistem.')
-    });
+    sendInternalError(res, err, 'GET /api/setup/status');
   }
 });
 
@@ -57,10 +54,7 @@ router.post('/check', requireFeature('setup_check'), async (req: AuthenticatedRe
       report
     });
   } catch (err: unknown) {
-    res.status(500).json({
-      success: false,
-      message: getErrorMessage(err, 'Gagal menjalankan pemeriksaan koneksi sistem.')
-    });
+    sendInternalError(res, err, 'POST /api/setup/check');
   }
 });
 
@@ -126,10 +120,7 @@ router.post('/test-login', requireFeature('setup_check'), async (req: Authentica
       diagnostic
     });
   } catch (err: unknown) {
-    res.status(500).json({
-      success: false,
-      message: getErrorMessage(err, 'Gagal menjalankan diagnostik login akun.')
-    });
+    sendInternalError(res, err, 'POST /api/setup/test-login');
   }
 });
 
@@ -152,10 +143,7 @@ router.get('/demo-mode', requireFeature('setup_check'), async (_req: Authenticat
       productionAssessment
     });
   } catch (err: unknown) {
-    res.status(500).json({
-      success: false,
-      message: getErrorMessage(err, 'Gagal membaca status DEMO_MODE.')
-    });
+    sendInternalError(res, err, 'GET /api/setup/demo-mode');
   }
 });
 
@@ -219,10 +207,7 @@ router.post('/demo-mode', requireRole(['developer']), async (req: AuthenticatedR
         : 'Mode Demo Sandbox dinonaktifkan. Seluruh data demo disembunyikan dan tampilan kembali ke data nyata.'
     });
   } catch (err: unknown) {
-    res.status(500).json({
-      success: false,
-      message: getErrorMessage(err, 'Gagal mengubah pengaturan DEMO_MODE.')
-    });
+    sendInternalError(res, err, 'POST /api/setup/demo-mode');
   }
 });
 

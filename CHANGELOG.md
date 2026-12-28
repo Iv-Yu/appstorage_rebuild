@@ -4,6 +4,17 @@
 
 Semua perubahan penting dan riwayat rilis proyek **FieldOps IT** dicatat secara kronologis dalam file ini.
 
+## 🔒 [Belum Dirilis] — Perbaikan Keamanan Tahap 3 (Sedang + Pengerasan) - 2026-12-28
+### Dihapus
+- **Rute Duplikat `GET /api/auth/activity-logs` & `GET /api/auth/activity-logs/:id/details`** (`routes/auth.ts`): Dihapus karena tidak dipakai antarmuka maupun sistem eksternal serta sebelumnya dapat dibaca akun Teknisi.
+
+### Diperbaiki & Diperkeras
+- **Hierarki Peran pada Seluruh Aksi Manajemen Akun** (`permissions.ts`, `routes/auth.ts`): Menambahkan `canManageRole()` (`technician < admin < developer`) pada seluruh endpoint `/api/auth/users` dan `/api/auth/users/:id/*` agar akun non-Admin yang diberi override `users_manage` tidak dapat membuat, menyetujui, menaikkan peran, menonaktifkan, mereset sandi, mengubah nomor WA, mengelola sesi, maupun menghapus akun Admin atau Developer.
+- **Proteksi Log Pengiriman WhatsApp** (`routes/whatsapp.ts`): `GET /api/whatsapp/logs` kini dilindungi `requireFeature('wa_alert_recipients')`.
+- **Pengerasan Validasi URL Webhook / Anti-SSRF & Redirect** (`typingQueue.ts`, `fonnte.ts`): Memperbaiki false-positive pemblokiran domain sah berawalan `fc`/`fd`, memvalidasi IPv4/IPv6 (termasuk ULA `fc00::/7`, link-local `fe80::/10`, & IPv4-mapped `::ffff:*`) lewat `net.isIP`, menambahkan verifikasi DNS (`validateExternalWebhookUrlResolved`), serta mengatur `redirect: 'manual'` dan menolak respons `3xx` pada `FonnteProvider`.
+- **Header Keamanan CSP & HSTS Kondisional** (`middleware/securityHeaders.ts`, `server.ts`): Menambahkan header `Content-Security-Policy` dan mengirim `Strict-Transport-Security` hanya saat koneksi HTTPS (`req.secure`).
+- **Respons HTTP 500 Generik** (`utils/errorUtils.ts`, `routes/*.ts`): Menambahkan `sendInternalError()` agar detail error/DB hanya tercatat di log server sementara respons HTTP 500 mengembalikan pesan umum.
+
 ## 🔒 [Belum Dirilis] — Perbaikan Keamanan Tahap 2 (Tinggi) - 2026-12-28
 ### Diperbaiki
 - **Rate Limiter Anti-Spoofing & Batas Gagal Login per Username (`rateLimitMiddleware.ts`, `server.ts`, `routes/auth.ts`, `.env.example`)**:

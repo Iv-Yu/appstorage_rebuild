@@ -10,7 +10,7 @@
 import { getErrorMessage } from '../../utils/errorUtils';
 import { formatWhatsAppPhoneForGateway, normalizeWaPhoneFormat, WaPhoneFormat } from '../../utils/phoneUtils';
 import { SendMessageOptions, SendResult, WaWebhookAuthMode, WhatsAppProvider } from './provider';
-import { validateExternalWebhookUrl } from './typingQueue';
+import { validateExternalWebhookUrlResolved, WebhookDnsLookupFn } from './typingQueue';
 
 export type WaGatewayProviderType = 'fonnte' | 'wablas' | 'webhook';
 
@@ -18,6 +18,7 @@ export interface ProviderExtraConfig {
   webhookAuthMode?: WaWebhookAuthMode;
   webhookHeaderName?: string;
   phoneFormat?: WaPhoneFormat;
+  dnsLookupFn?: WebhookDnsLookupFn;
 }
 
 interface ParsedGatewayBody {
@@ -119,6 +120,7 @@ export class FonnteProvider implements WhatsAppProvider {
   private webhookAuthMode: WaWebhookAuthMode;
   private webhookHeaderName: string;
   private phoneFormat: WaPhoneFormat;
+  private dnsLookupFn?: WebhookDnsLookupFn;
 
   constructor(
     apiUrl?: string,
@@ -132,6 +134,7 @@ export class FonnteProvider implements WhatsAppProvider {
     this.webhookAuthMode = extra?.webhookAuthMode || 'bearer';
     this.webhookHeaderName = sanitizeHeaderName(extra?.webhookHeaderName);
     this.phoneFormat = normalizeWaPhoneFormat(extra?.phoneFormat);
+    this.dnsLookupFn = extra?.dnsLookupFn;
   }
 
   private buildHeaders(): Record<string, string> {
@@ -216,7 +219,7 @@ export class FonnteProvider implements WhatsAppProvider {
       };
     }
 
-    const urlCheck = validateExternalWebhookUrl(this.apiUrl);
+    const urlCheck = await validateExternalWebhookUrlResolved(this.apiUrl, this.dnsLookupFn);
     if (!urlCheck.valid) {
       return {
         success: false,
@@ -242,8 +245,18 @@ export class FonnteProvider implements WhatsAppProvider {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
+        redirect: 'manual',
         signal: controller.signal
       });
+
+      if (response.status >= 300 && response.status < 400) {
+        return {
+          success: false,
+          httpStatus: response.status,
+          isConfigError: true,
+          details: `${this.providerType.toUpperCase()} DITOLAK (${response.status}): Redirect HTTP tidak diizinkan demi keamanan.`
+        };
+      }
 
       const rawText = await response.text();
       const evaluated = evaluateGatewayResponse(this.providerType, response.ok, response.status, rawText);
