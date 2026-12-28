@@ -4,6 +4,10 @@
 
 Semua perubahan penting dan riwayat rilis proyek **FieldOps IT** dicatat secara kronologis dalam file ini.
 
+## ♻️ [Belum Dirilis] — Refaktor Tahap 5.4: Penyatuan Respons HTTP 401 di `authMiddleware.ts` - 2026-12-28
+### Diubah
+- **Helper `sendUnauthorized()`** (`backend/src/middleware/authMiddleware.ts`): Menyatukan tiga blok respons HTTP `401` yang berulang pada `requireAuth`, `requireRole`, dan `requireFeature` ke satu fungsi internal dengan kontrak status, `code`, `message`, dan metadata log `res.locals` yang identik.
+
 ## ♻️ [Belum Dirilis] — Refaktor Tahap 5.3: Penggabungan `excelExporter.ts` ke `multiFormatExporter.ts` - 2026-12-28
 ### Diubah & Dihapus
 - **Penggabungan Modul Ekspor Excel** (`frontend/src/utils/multiFormatExporter.ts`, `frontend/src/utils/excelExporter.ts`): Memindahkan `generateInventoryExcelBuffer()`, `exportProductsToExcel()`, `exportWeeklyReportToExcel()`, alias `exportTransactionsToExcel`, serta re-export `sanitizeFormulaInput()` (CWE-1236) ke `multiFormatExporter.ts`, menghapus `excelExporter.ts`, dan meniadakan tipe `any` pada helper buffer Excel.

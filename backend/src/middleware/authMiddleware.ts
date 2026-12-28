@@ -158,19 +158,26 @@ export async function authenticate(req: AuthenticatedRequest, _res: Response, ne
 }
 
 /**
+ * Helper internal untuk mengirim respons HTTP 401 dan mencatat metadata audit auth yang konsisten.
+ */
+function sendUnauthorized(req: AuthenticatedRequest, res: Response, defaultMessage: string) {
+  const msg = req.authExpiredReason || defaultMessage;
+  res.locals.integrationLogEvent = 'AUTH_FAILED';
+  res.locals.integrationLogLevel = 'WARN';
+  res.locals.integrationLogMessage = msg;
+  return res.status(401).json({
+    success: false,
+    code: req.authExpiredCode || 'UNAUTHENTICATED',
+    message: msg
+  });
+}
+
+/**
  * Middleware wajib login
  */
 export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   if (!req.user) {
-    const msg = req.authExpiredReason || 'Akses ditolak: Anda harus login terlebih dahulu.';
-    res.locals.integrationLogEvent = 'AUTH_FAILED';
-    res.locals.integrationLogLevel = 'WARN';
-    res.locals.integrationLogMessage = msg;
-    return res.status(401).json({
-      success: false,
-      code: req.authExpiredCode || 'UNAUTHENTICATED',
-      message: msg
-    });
+    return sendUnauthorized(req, res, 'Akses ditolak: Anda harus login terlebih dahulu.');
   }
   next();
 }
@@ -181,15 +188,7 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
 export function requireRole(allowedRoles: UserRole[]) {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     if (!req.user) {
-      const msg = req.authExpiredReason || 'Akses ditolak: Sesi tidak terautentikasi.';
-      res.locals.integrationLogEvent = 'AUTH_FAILED';
-      res.locals.integrationLogLevel = 'WARN';
-      res.locals.integrationLogMessage = msg;
-      return res.status(401).json({
-        success: false,
-        code: req.authExpiredCode || 'UNAUTHENTICATED',
-        message: msg
-      });
+      return sendUnauthorized(req, res, 'Akses ditolak: Sesi tidak terautentikasi.');
     }
 
     if (!isRoleAllowed(req.user.role, allowedRoles)) {
@@ -213,15 +212,7 @@ export function requireRole(allowedRoles: UserRole[]) {
 export function requireFeature(featureKey: FeatureKey) {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     if (!req.user) {
-      const msg = req.authExpiredReason || 'Akses ditolak: Sesi tidak terautentikasi.';
-      res.locals.integrationLogEvent = 'AUTH_FAILED';
-      res.locals.integrationLogLevel = 'WARN';
-      res.locals.integrationLogMessage = msg;
-      return res.status(401).json({
-        success: false,
-        code: req.authExpiredCode || 'UNAUTHENTICATED',
-        message: msg
-      });
+      return sendUnauthorized(req, res, 'Akses ditolak: Sesi tidak terautentikasi.');
     }
 
     if (!isFeatureEnabled(req.user, featureKey)) {
