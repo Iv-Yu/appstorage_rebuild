@@ -357,7 +357,7 @@ async function runV128Tests() {
       targetId: `bulk:${[prod1.id, prod2.id].sort().join(',')}`,
       targetName: `Prod Bulk 1 ${suffix}`,
       objectNameTyped: `Prod Bulk 1 ${suffix}`,
-      lastLoginTime: Date.now()
+      sessionId: devSess.sessionId
     });
     assert(wrongConfirm.success === false, 'Konfirmasi hapus Tier 3 menolak nama objek dan mewajibkan kata "delete"');
 
@@ -368,7 +368,7 @@ async function runV128Tests() {
       actionType: 'delete_box',
       targetId: `bulk:${boxTargetIds.join(',')}`,
       objectNameTyped: 'delete',
-      lastLoginTime: Date.now()
+      sessionId: devSess.sessionId
     });
     const blockedBoxDel = await httpJson(baseUrl, 'DELETE', '/api/boxes/bulk', devSess.accessToken, {
       ids: boxTargetIds,
@@ -382,7 +382,7 @@ async function runV128Tests() {
       actionType: 'delete_item',
       targetId: itemSingle.id,
       objectNameTyped: 'delete',
-      lastLoginTime: Date.now()
+      sessionId: devSess.sessionId
     });
     const singleItemDel = await httpJson(baseUrl, 'DELETE', `/api/stock/items/${itemSingle.id}`, devSess.accessToken, {
       confirmation_token: singleItemTok.token
@@ -396,7 +396,7 @@ async function runV128Tests() {
       actionType: 'delete_item',
       targetId: `bulk:${bulkItemIds.join(',')}`,
       objectNameTyped: 'delete',
-      lastLoginTime: Date.now()
+      sessionId: devSess.sessionId
     });
     const bulkItemDel = await httpJson(baseUrl, 'DELETE', '/api/stock/items/bulk', devSess.accessToken, {
       ids: bulkItemIds,
@@ -410,7 +410,7 @@ async function runV128Tests() {
       actionType: 'delete_box',
       targetId: `bulk:${boxTargetIds.join(',')}`,
       objectNameTyped: 'delete',
-      lastLoginTime: Date.now()
+      sessionId: devSess.sessionId
     });
     const boxBulkDel = await httpJson(baseUrl, 'DELETE', '/api/boxes/bulk', devSess.accessToken, {
       ids: boxTargetIds,
@@ -425,7 +425,7 @@ async function runV128Tests() {
       actionType: 'delete_product',
       targetId: `bulk:${prodBulkIds.join(',')}`,
       objectNameTyped: 'delete',
-      lastLoginTime: Date.now()
+      sessionId: devSess.sessionId
     });
     const prodBulkDel = await httpJson(baseUrl, 'DELETE', '/api/catalog/products/bulk', devSess.accessToken, {
       ids: prodBulkIds,
@@ -440,7 +440,7 @@ async function runV128Tests() {
       actionType: 'delete_attribute',
       targetId: `bulk:${attrBulkIds.join(',')}`,
       objectNameTyped: 'delete',
-      lastLoginTime: Date.now()
+      sessionId: devSess.sessionId
     });
     const attrBulkDel = await httpJson(baseUrl, 'DELETE', '/api/catalog/attributes/bulk', devSess.accessToken, {
       ids: attrBulkIds,
@@ -455,7 +455,7 @@ async function runV128Tests() {
       actionType: 'delete_kind',
       targetId: `bulk:${jenisBulkIds.join(',')}`,
       objectNameTyped: 'delete',
-      lastLoginTime: Date.now()
+      sessionId: devSess.sessionId
     });
     const jenisBulkDel = await httpJson(baseUrl, 'DELETE', '/api/catalog/jenis/bulk', devSess.accessToken, {
       ids: jenisBulkIds,

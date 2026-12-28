@@ -137,7 +137,7 @@ async function runTests() {
       actionType: 'delete_stok_jumlah',
       targetId: delNonSnTargetId,
       objectNameTyped: 'delete',
-      lastLoginTime: Date.now()
+      sessionId: devSess.sessionId
     });
     const delPartialRes = await httpJson(baseUrl, 'DELETE', '/api/stock/quantity', token, {
       produk_id: prodAId,
@@ -154,7 +154,7 @@ async function runTests() {
       actionType: 'delete_stok_jumlah',
       targetId: `bulk:${bulkKeys.join(',')}`,
       objectNameTyped: 'delete',
-      lastLoginTime: Date.now()
+      sessionId: devSess.sessionId
     });
     const delBulkSjRes = await httpJson(baseUrl, 'DELETE', '/api/stock/quantity/bulk', token, {
       entries: [
@@ -202,7 +202,7 @@ async function runTests() {
       targetId: String(prodOpenId),
       targetName: `ONT Open Rev ${suffix}`,
       objectNameTyped: `ONT Open Rev ${suffix}`,
-      lastLoginTime: Date.now()
+      sessionId: devSess.sessionId
     });
     const lockedAttemptWithToken = await httpJson(baseUrl, 'PUT', `/api/catalog/products/${prodOpenId}/id-rule`, token, {
       nama: `ONT Final ${suffix}`,
@@ -236,7 +236,7 @@ async function runTests() {
       actionType: 'delete_product',
       targetId: String(prodA2Id),
       objectNameTyped: 'delete',
-      lastLoginTime: Date.now()
+      sessionId: devSess.sessionId
     });
     const delProd2Res = await httpJson(baseUrl, 'DELETE', `/api/catalog/products/${prodA2Id}`, token, {
       confirmation_token: delProd2Tok.token
@@ -258,7 +258,7 @@ async function runTests() {
       actionType: 'delete_kind',
       targetId: String(catC.id),
       objectNameTyped: 'delete',
-      lastLoginTime: Date.now()
+      sessionId: devSess.sessionId
     });
     const delCatMoveRes = await httpJson(baseUrl, 'DELETE', `/api/catalog/jenis/${catC.id}`, token, {
       mode: 'move_products',
@@ -273,7 +273,7 @@ async function runTests() {
       actionType: 'delete_kind',
       targetId: String(catA.id),
       objectNameTyped: 'delete',
-      lastLoginTime: Date.now()
+      sessionId: devSess.sessionId
     });
     const delCatCascadeBlockedRes = await httpJson(baseUrl, 'DELETE', `/api/catalog/jenis/${catA.id}`, token, {
       mode: 'cascade',
@@ -289,7 +289,7 @@ async function runTests() {
       actionType: 'delete_kind',
       targetId: String(catD.id),
       objectNameTyped: 'delete',
-      lastLoginTime: Date.now()
+      sessionId: devSess.sessionId
     });
     const delCatCascadeOk = await httpJson(baseUrl, 'DELETE', `/api/catalog/jenis/${catD.id}`, token, {
       mode: 'cascade',

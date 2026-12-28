@@ -4,6 +4,12 @@
 
 Semua perubahan penting dan riwayat rilis proyek **FieldOps IT** dicatat secara kronologis dalam file ini.
 
+## 🔒 [Belum Dirilis] — Perbaikan Keamanan Tahap 2 (Tinggi) - 2026-12-28
+### Diperbaiki
+- **Rate Limiter Anti-Spoofing & Batas per Username** (`rateLimitMiddleware.ts`, `server.ts`, `routes/auth.ts`): Memakai `req.ip` (bukan `X-Forwarded-For` mentah), default `trust proxy = 'loopback'` (env `TRUST_PROXY`), dan batas 5 gagal login / 15 menit per username (HTTP `429`).
+- **Re-Autentikasi Tier 3 Server-Authoritative** (`confirmationService.ts`, `routes/auth.ts`, `authMemory.ts`, `api.ts`): Menghapus `lastLoginTime` dari klien; wajib membaca `sesi.dibuat_pada` lewat `req.sessionId` (fail-closed bila sesi tidak ditemukan/dicabut).
+- **Audit Dependensi Aman**: `bun audit fix` tanpa `--force`; tersisa 5 kerentanan transitif terkunci versi mayor (`unzipper`, `uuid`, `glob`, `minimatch`).
+
 ## 🔒 [Belum Dirilis] — Perbaikan Keamanan Tahap 1 (Kritis) - 2026-12-28
 ### Diperbaiki
 - **Verifikasi Kata Sandi Ketat PBKDF2 SHA-256** (`authService.ts`): Menghapus seluruh fallback *plain-text* (hash tidak lagi diterima sebagai kata sandi); wajib PBKDF2 SHA-256 100.000 iterasi + `salt` + `crypto.timingSafeEqual`. Reset akun plain-text lama lewat `npm run setup:admin`.

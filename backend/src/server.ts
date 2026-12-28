@@ -30,7 +30,18 @@ loadLayeredEnv();
 
 async function startServer() {
   const app = express();
-  app.set('trust proxy', 1);
+  const rawTrustProxy = String(process.env.TRUST_PROXY || 'loopback').trim();
+  const trustProxySetting: boolean | number | string | string[] = (() => {
+    const lower = rawTrustProxy.toLowerCase();
+    if (lower === 'false' || lower === '0' || lower === 'off') return false;
+    if (lower === 'true') return true;
+    if (/^\d+$/.test(lower)) return parseInt(lower, 10);
+    if (rawTrustProxy.includes(',')) {
+      return rawTrustProxy.split(',').map((s) => s.trim()).filter(Boolean);
+    }
+    return rawTrustProxy;
+  })();
+  app.set('trust proxy', trustProxySetting);
   const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
   // Security Headers Middleware (SEC-05)

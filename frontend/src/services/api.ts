@@ -218,7 +218,6 @@ export const api = {
     targetName?: string;
     objectNameTyped?: string;
     reauthPassword?: string;
-    lastLoginTime?: number;
   }): Promise<{
     success: boolean;
     tier: number;
@@ -236,10 +235,7 @@ export const api = {
       requiresReauth?: boolean;
     }>('/api/auth/confirm-token', {
       method: 'POST',
-      body: JSON.stringify({
-        ...payload,
-        lastLoginTime: payload.lastLoginTime ?? getLastLoginTime()
-      })
+      body: JSON.stringify(payload)
     });
     return data;
   },

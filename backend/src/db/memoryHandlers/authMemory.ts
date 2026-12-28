@@ -210,6 +210,7 @@ export function handleAuthMemoryQuery(cleanSql: string, upper: string, params: a
     if (upper.includes('WHERE ID = ? AND USER_ID = ?')) {
       const match = memoryStore.sesi.get(params[0]);
       if (!match || match.user_id !== params[1]) return [];
+      if (upper.includes('DICABUT_PADA IS NULL') && match.dicabut_pada) return [];
       return [match];
     }
     if (upper.includes('WHERE S.ID = ?') || upper.includes('WHERE ID = ?')) {

@@ -12,7 +12,12 @@ import { SettingService } from '../services/settingService';
 import { ActivityLogService, UserActivityCategory } from '../services/activityLogService';
 import { TrashService } from '../services/trashService';
 import { executeQuery } from '../db/database';
-import { createRateLimiter } from '../middleware/rateLimitMiddleware';
+import {
+  checkUsernameLoginLock,
+  clearUsernameLoginFailures,
+  createRateLimiter,
+  recordUsernameLoginFailure
+} from '../middleware/rateLimitMiddleware';
 import { getErrorMessage } from '../utils/errorUtils';
 import {
   FEATURE_CATALOG,
@@ -169,17 +174,31 @@ router.post('/login', loginRateLimiter, async (req: AuthenticatedRequest, res: e
       });
     }
 
-    const clientIp = sanitizeClientIp((req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1');
+    const cleanUsername = String(username).trim();
+    const lockState = checkUsernameLoginLock(cleanUsername);
+    if (lockState.locked) {
+      res.setHeader('Retry-After', lockState.retryAfterSec);
+      return res.status(429).json({
+        success: false,
+        message: 'Terlalu banyak percobaan masuk gagal untuk akun ini. Silakan coba beberapa saat lagi.',
+        retryAfter: lockState.retryAfterSec
+      });
+    }
+
+    const clientIp = sanitizeClientIp(req.ip || req.socket.remoteAddress || '127.0.0.1');
     const userAgent = req.headers['user-agent'] || 'Unknown Client';
 
-    const result = await AuthService.login(String(username).trim(), String(password), clientIp, userAgent);
+    const result = await AuthService.login(cleanUsername, String(password), clientIp, userAgent);
 
     if (!result.success || !result.user) {
+      recordUsernameLoginFailure(cleanUsername);
       return res.status(401).json({
         success: false,
         message: result.message
       });
     }
+
+    clearUsernameLoginFailures(cleanUsername);
 
     const cookies = parseCookies(req.headers.cookie);
     const clientDeviceId = cookies['fieldops_device'];
@@ -257,7 +276,7 @@ router.post('/refresh', async (req: AuthenticatedRequest, res: express.Response)
     const cookies = parseCookies(req.headers.cookie);
     const refreshToken = cookies['fieldops_refresh'];
     const deviceId = cookies['fieldops_device'];
-    const clientIp = sanitizeClientIp((req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1');
+    const clientIp = sanitizeClientIp(req.ip || req.socket.remoteAddress || '127.0.0.1');
     const userAgent = req.headers['user-agent'] || 'Unknown Client';
 
     if (!refreshToken || !deviceId) {
@@ -806,7 +825,7 @@ router.post('/users', requireAuth, requireFeature('users_manage'), async (req: A
 router.post('/reset-password/request', otpRequestRateLimiter, async (req: express.Request, res: express.Response) => {
   try {
     const { username } = req.body as { username?: unknown };
-    const clientIp = sanitizeClientIp((req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1');
+    const clientIp = sanitizeClientIp(req.ip || req.socket.remoteAddress || '127.0.0.1');
     const result = await PasswordResetService.requestOtp({
       username: typeof username === 'string' ? username : '',
       requestIp: clientIp
@@ -1000,7 +1019,7 @@ router.post('/users/:id/reset-password', requireAuth, requireFeature('users_mana
  */
 router.post('/confirm-token', requireAuth, async (req: AuthenticatedRequest, res: express.Response) => {
   try {
-    const { actionType, targetId, targetName, objectNameTyped, reauthPassword, lastLoginTime } = req.body;
+    const { actionType, targetId, targetName, objectNameTyped, reauthPassword } = req.body;
 
     if (!actionType || !targetId) {
       return res.status(400).json({ success: false, message: 'actionType dan targetId wajib disertakan.' });
@@ -1008,12 +1027,12 @@ router.post('/confirm-token', requireAuth, async (req: AuthenticatedRequest, res
 
     const result = await ConfirmationService.requestConfirmationToken({
       userId: req.user!.id,
+      sessionId: req.sessionId,
       actionType,
       targetId,
       targetName,
       objectNameTyped,
-      reauthPassword,
-      lastLoginTime
+      reauthPassword
     });
 
     return res.json(result);

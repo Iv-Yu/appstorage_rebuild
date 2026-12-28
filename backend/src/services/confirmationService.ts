@@ -12,12 +12,21 @@ import { parseToDate, toMysqlUtcSeconds } from '../utils/timezone';
 
 export interface ConfirmationRequestInput {
   userId: string;
+  sessionId?: string;
   actionType: string;
   targetId: string;
   targetName?: string;
   objectNameTyped?: string;
   reauthPassword?: string;
-  lastLoginTime?: number;
+}
+
+interface SessionCreatedRow {
+  dibuat_pada?: string | Date | null;
+}
+
+interface UserCredentialRow {
+  password_hash?: string | null;
+  salt?: string | null;
 }
 
 export class ConfirmationService {
@@ -106,10 +115,24 @@ export class ConfirmationService {
         };
       }
 
-      // Cek apakah perlu verifikasi password ulang (REAUTH_MENIT)
+      // Cek apakah perlu verifikasi password ulang (REAUTH_MENIT) berdasarkan sesi.dibuat_pada di server
       const reauthMenit = await SettingService.getInt('REAUTH_MENIT');
-      const timeSinceLoginMs = Date.now() - (input.lastLoginTime || 0);
-      const isReauthRequired = timeSinceLoginMs > reauthMenit * 60 * 1000;
+      let sessionCreatedMs: number | null = null;
+      if (input.sessionId && typeof input.sessionId === 'string' && input.sessionId.trim().length > 0) {
+        const sessionRows = await executeQuery<SessionCreatedRow>(
+          'SELECT dibuat_pada FROM sesi WHERE id = ? AND user_id = ? AND dicabut_pada IS NULL',
+          [input.sessionId.trim(), input.userId]
+        );
+        const rawCreatedAt = sessionRows && sessionRows[0]?.dibuat_pada;
+        const parsedCreatedAt = rawCreatedAt ? parseToDate(rawCreatedAt) : null;
+        if (parsedCreatedAt && !Number.isNaN(parsedCreatedAt.getTime())) {
+          sessionCreatedMs = parsedCreatedAt.getTime();
+        }
+      }
+
+      // Fail-closed: bila sesi tidak ditemukan atau lebih tua dari REAUTH_MENIT, wajib re-autentikasi kata sandi
+      const isReauthRequired =
+        sessionCreatedMs === null || Date.now() - sessionCreatedMs > reauthMenit * 60 * 1000;
 
       if (isReauthRequired) {
         if (!input.reauthPassword) {
@@ -122,7 +145,7 @@ export class ConfirmationService {
         }
 
         // Verifikasi kata sandi pengguna
-        const users = await executeQuery<any>('SELECT password_hash, salt FROM users WHERE id = ?', [input.userId]);
+        const users = await executeQuery<UserCredentialRow>('SELECT password_hash, salt FROM users WHERE id = ?', [input.userId]);
         if (!users || users.length === 0) {
           return { success: false, tier, message: 'Pengguna tidak ditemukan.' };
         }

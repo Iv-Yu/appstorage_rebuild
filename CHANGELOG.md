@@ -4,6 +4,18 @@
 
 Semua perubahan penting dan riwayat rilis proyek **FieldOps IT** dicatat secara kronologis dalam file ini.
 
+## 🔒 [Belum Dirilis] — Perbaikan Keamanan Tahap 2 (Tinggi) - 2026-12-28
+### Diperbaiki
+- **Rate Limiter Anti-Spoofing & Batas Gagal Login per Username (`rateLimitMiddleware.ts`, `server.ts`, `routes/auth.ts`, `.env.example`)**:
+  - `createRateLimiter` kini memakai `req.ip` (mengikuti `trust proxy`), tidak lagi membaca header `X-Forwarded-For` mentah yang dapat dipalsukan klien.
+  - `trust proxy` dibatasi secara default ke `'loopback'` (proxy lokal seperti `cloudflared`) dan dapat diatur lewat env `TRUST_PROXY`.
+  - Menambahkan penguncian gagal login per `username` (5 percobaan gagal per 15 menit → HTTP `429` dengan `Retry-After`, otomatis di-reset saat login berhasil).
+- **Re-Autentikasi Tier 3 Berbasis Waktu Server (`confirmationService.ts`, `routes/auth.ts`, `authMemory.ts`, `frontend/src/services/api.ts`)**:
+  - Menghapus `lastLoginTime` dari input klien pada `POST /api/auth/confirm-token` dan `ConfirmationService.requestConfirmationToken`.
+  - Waktu login kini diambil dari `sesi.dibuat_pada` di server berdasarkan `req.sessionId` (fail-closed: sesi hilang/dicabut atau lebih tua dari `REAUTH_MENIT` wajib memasukkan kata sandi ulang).
+- **Audit Dependensi Aman (`bun audit fix` tanpa `--force`)**:
+  - `vite` dan `mysql2` tidak lagi terdeteksi rentan; 5 kerentanan transitif terkunci versi mayor (`unzipper`, `uuid`, `glob`, `minimatch` di bawah `exceljs` / `vite-plugin-pwa`) dilaporkan untuk evaluasi pembaruan library pada tahap pemeliharaan terpisah.
+
 ## 🔒 [Belum Dirilis] — Perbaikan Keamanan Tahap 1 (Kritis) - 2026-12-28
 ### Diperbaiki
 - **Verifikasi Kata Sandi Ketat PBKDF2 SHA-256 (`backend/src/services/authService.ts`)**:
