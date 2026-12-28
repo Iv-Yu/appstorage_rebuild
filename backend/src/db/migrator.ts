@@ -14,7 +14,7 @@ import { syncPostgresSequences } from './database';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const MIGRATION_FILES = [
+export const MIGRATION_FILES = [
   '01_auth_schema.sql',
   '02_inventory_schema.sql',
   '03_audit_trail_schema.sql',
@@ -38,7 +38,9 @@ const MIGRATION_FILES = [
   '20_v142_demo_mode_sandbox_complete.sql',
   '21_v142_integration_pg_parity.sql',
   '22_v142_session_hardening.sql',
-  '23_v142_integration_log_upgrade.sql'
+  '23_v142_integration_log_upgrade.sql',
+  '24_v151_simplify_sn_modes.sql',
+  '25_password_reset_otp.sql'
 ];
 
 /**

@@ -80,7 +80,7 @@ DEMO_MODE=true
 ```
 
 ### Langkah 3: Build & Jalankan Kontainer Docker
-Jalankan perintah berikut untuk membangun image, mengaktifkan kontainer, dan memicu migrasi database otomatis (`01` s/d `19`):
+Jalankan perintah berikut untuk membangun image, mengaktifkan kontainer, dan memicu migrasi database otomatis (`01` s/d `25`, termasuk `25_password_reset_otp.sql`):
 *(Catatan `v1.4.1`: Startup database baru hanya mengisi tabel pengaturan sistem, konfigurasi WA kosong, dan 4 akun awal `auth_seed.json` agar database produksi bersih. Untuk menampilkan contoh data demo, gunakan panel `Settings → System Check` / Mode Demo atau jalankan `npm run demo:seed`.)*
 ```bash
 docker compose up -d --build
@@ -265,7 +265,7 @@ Jika PC atau server kantor **tidak dapat menjalankan Docker** (karena keterbatas
    CREATE DATABASE fieldops_inventory CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
 
-3. **Impor Skema Migration SQL (`01` s/d `19`)**:
+3. **Impor Skema Migration SQL (`01` s/d `25`, lewati `*.rollback.sql`)**:
    *(Catatan: `initDatabase()` saat startup backend dan `npm run setup:db -- --migrate` juga menjalankan migrasi otomatis yang idempoten. Database baru dimulai bersih hanya dengan `pengaturan`, `wa_config`, & 4 akun dasar; contoh data sandbox dapat dimuat opsional via `npm run demo:seed`.)*
    - **Linux / Ubuntu**:
      ```bash

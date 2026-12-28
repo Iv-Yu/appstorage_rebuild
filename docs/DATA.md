@@ -200,6 +200,8 @@ Migrasi `21_v142_integration_pg_parity.sql` menstandarkan nilai lintas MariaDB d
 
 ### J. Tabel `password_reset_otps` & Penyederhanaan Mode SN (`24_v151_simplify_sn_modes.sql`, `25_password_reset_otp.sql`)
 
+Kedua berkas terdaftar di `MIGRATION_FILES` (`backend/src/db/migrator.ts`) dan dijalankan otomatis secara idempoten saat server start/restart pada MariaDB maupun PostgreSQL (dicatat di `_schema_migrations`).
+
 - **`24_v151_simplify_sn_modes.sql`**: Menyederhanakan mode stok non-kabel menjadi **`Scan SN` (`scan_sn`)** dan **`Auto Generate SN` (`otomatis`)** sementara kabel **`roll_meter`** tetap dipertahankan.
 - **`25_password_reset_otp.sql`** — Tabel **`password_reset_otps`** (paritas MariaDB, PostgreSQL `TABLE_CONFLICT_KEYS`, dan `memoryStore` / `authMemory.ts`):
 

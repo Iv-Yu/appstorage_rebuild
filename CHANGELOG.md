@@ -4,6 +4,12 @@
 
 Semua perubahan penting dan riwayat rilis proyek **FieldOps IT** dicatat secara kronologis dalam file ini.
 
+## 🐞 [Belum Dirilis] — Pendaftaran Migrasi Otomatis `24` & `25` (`password_reset_otps`) - 2026-12-27
+### Diperbaiki
+- **Error `relation "password_reset_otps" does not exist` pada Reset Kata Sandi OTP** (`backend/src/db/migrator.ts`):
+  - Mendaftarkan `24_v151_simplify_sn_modes.sql` dan `25_password_reset_otp.sql` ke `MIGRATION_FILES` (dan mengekspor `MIGRATION_FILES`) agar otomatis dieksekusi sekali secara idempoten saat server start atau restart pada MariaDB maupun PostgreSQL.
+  - Sebelumnya kedua berkas sudah berada di folder migrasi, tetapi terlewat dari daftar runner sehingga tabel `password_reset_otps` beserta 3 indeksnya belum terbentuk otomatis di server.
+
 ## 📲 [Belum Dirilis] — Penerjemah Format Nomor WA Per Gateway, Audit Lengkap Log OTP, & Polling Status - 2026-12-26
 ### Ditambah
 - **Penerjemah Format Nomor Tujuan Per Gateway (`08` / `62` / `+62`)** (`phoneUtils.ts`, `fonnte.ts`, `whatsappAlertService.ts`, `WaConfigTab.tsx`):
