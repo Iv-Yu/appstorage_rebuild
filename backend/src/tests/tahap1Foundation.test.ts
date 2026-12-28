@@ -3,7 +3,7 @@
  * FieldOps Inventory v2 - Menjamin seluruh kriteria SECURITY_GUIDE.md Bagian 5 lulus
  */
 
-import { initDatabase } from '../db/database';
+import { executeQuery, initDatabase } from '../db/database';
 import { AuthService } from '../services/authService';
 import { SessionService } from '../services/sessionService';
 import { SettingService } from '../services/settingService';
@@ -81,6 +81,15 @@ async function runTests() {
     status: 'ACTIVE'
   };
 
+  // Buat akun uji langsung di dalam test (tanpa bergantung pada file seed)
+  const { hash: devHash, salt: devSalt } = AuthService.hashPassword('DevTest#2026!');
+  await executeQuery('DELETE FROM users WHERE id = ?', [userDev.id]);
+  await executeQuery(
+    `INSERT INTO users (id, username, name, email, role, department, phone, password_hash, salt, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [userDev.id, userDev.username, userDev.name, userDev.email, userDev.role, userDev.department, userDev.phone, devHash, devSalt, userDev.status]
+  );
+
   // Pastikan kuota 2 perangkat (bawaan baru)
   await SettingService.set('MAX_SESI_PER_AKUN', '2');
   try {
@@ -137,6 +146,7 @@ async function runTests() {
     assert(replayAttempt.success === false, 'Penggunaan ulang refresh token lama ditolak (Anti-Replay aktif)');
   } finally {
     await SettingService.set('MAX_SESI_PER_AKUN', '2');
+    await executeQuery('DELETE FROM users WHERE id = ?', [userDev.id]).catch(() => {});
   }
 
   // Test 5: Penegakan Konfirmasi Bertingkat (Tier 2 & 3 Server Enforcement)

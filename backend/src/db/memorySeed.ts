@@ -13,15 +13,20 @@ import { normalizeRole } from '../utils/permissions';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const LOCAL_DEV_AUTH_DIR = path.resolve(__dirname, '../../../.local');
+const LOCAL_DEV_AUTH_FILE = path.join(LOCAL_DEV_AUTH_DIR, 'dev-users.json');
+
+export function getLocalDevAuthFilePath(): string {
+  return LOCAL_DEV_AUTH_FILE;
+}
+
 /**
- * Seeding format pengaturan awal ke memory store (tanpa data bisnis dummy)
+ * Seeding format pengaturan awal ke memory store (tanpa data bisnis dummy).
+ * Akun dev lokal (jika ada) hanya dibaca dari file luar kode `.local/dev-users.json` (.gitignore).
  */
 export async function seedMemoryDb(): Promise<void> {
-  const seedsDir = path.join(__dirname, 'seeds');
-  const authSeedPath = path.join(seedsDir, 'auth_seed.json');
-
-  if (fs.existsSync(authSeedPath)) {
-    const users: Array<Record<string, unknown>> = JSON.parse(fs.readFileSync(authSeedPath, 'utf-8'));
+  if (fs.existsSync(LOCAL_DEV_AUTH_FILE)) {
+    const users: Array<Record<string, unknown>> = JSON.parse(fs.readFileSync(LOCAL_DEV_AUTH_FILE, 'utf-8'));
     users.forEach((u) => {
       if (typeof u.id === 'string') {
         memoryStore.users.set(u.id, {
@@ -91,18 +96,19 @@ function isAutomatedTestProcess(): boolean {
 }
 
 /**
- * Persist memory users to seeds/auth_seed.json (skipped during automated test runs)
+ * Persist memory users to external gitignored file `.local/dev-users.json`
+ * (skipped during automated test runs and production).
  */
 export function persistUsersToSeed(): void {
-  if (isAutomatedTestProcess()) {
+  if (isAutomatedTestProcess() || process.env.NODE_ENV === 'production') {
     return;
   }
   try {
-    const seedsDir = path.join(__dirname, 'seeds');
-    const authSeedPath = path.join(seedsDir, 'auth_seed.json');
+    fs.mkdirSync(LOCAL_DEV_AUTH_DIR, { recursive: true, mode: 0o700 });
     const users = Array.from(memoryStore.users.values());
-    fs.writeFileSync(authSeedPath, JSON.stringify(users, null, 2), 'utf-8');
-  } catch (err) {
-    console.warn('[FieldOps Database] Gagal menyimpan user ke auth_seed.json:', err);
+    fs.writeFileSync(LOCAL_DEV_AUTH_FILE, JSON.stringify(users, null, 2), { encoding: 'utf-8', mode: 0o600 });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn('[FieldOps Database] Gagal menyimpan akun dev lokal:', msg);
   }
 }

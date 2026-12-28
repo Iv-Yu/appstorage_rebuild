@@ -4,6 +4,12 @@
 
 Semua perubahan penting dan riwayat rilis proyek **FieldOps IT** dicatat secara kronologis dalam file ini.
 
+## 🔒 [Belum Dirilis] — Perbaikan Keamanan Tahap 1 (Kritis) - 2026-12-28
+### Diperbaiki
+- **Verifikasi Kata Sandi Ketat PBKDF2 SHA-256** (`authService.ts`): Menghapus seluruh fallback *plain-text* (hash tidak lagi diterima sebagai kata sandi); wajib PBKDF2 SHA-256 100.000 iterasi + `salt` + `crypto.timingSafeEqual`. Reset akun plain-text lama lewat `npm run setup:admin`.
+- **Pengeluaran Akun Seed dari Repositori** (`memorySeed.ts`, `.gitignore`): Menghapus `backend/src/db/seeds/auth_seed.json`; akun dev lokal sementara dipindah ke `.local/dev-users.json` (`.gitignore`, izin `0600`). `persistUsersToSeed()` dilewati pada test dan produksi.
+- **Fail-Fast Koneksi Database Produksi** (`database.ts`): `NODE_ENV=production` kini menghentikan server (kode bukan `0`) bila koneksi MariaDB/PostgreSQL gagal.
+
 ## 🏷️ [Belum Dirilis] — Fitur Cetak Label SN Katalog (`Print SN Labels`) - 2026-12-27
 ### Ditambah
 - **Menu `Print SN Labels` di Sidebar bagian `Alat Operasional`** (`AppSidebar.tsx`, `SnLabelPrintModal.tsx`, `snLabelRenderer.ts`):

@@ -11,3 +11,6 @@ frontend/dev-dist/
 # Postman
 postman/
 .postman/
+# Local dev auth store (di luar kode sumber)
+.local/
+backend/src/db/seeds/auth_seed.json

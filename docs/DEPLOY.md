@@ -81,7 +81,7 @@ DEMO_MODE=true
 
 ### Langkah 3: Build & Jalankan Kontainer Docker
 Jalankan perintah berikut untuk membangun image, mengaktifkan kontainer, dan memicu migrasi database otomatis (`01` s/d `25`, termasuk `25_password_reset_otp.sql`):
-*(Catatan `v1.4.1`: Startup database baru hanya mengisi tabel pengaturan sistem, konfigurasi WA kosong, dan 4 akun awal `auth_seed.json` agar database produksi bersih. Untuk menampilkan contoh data demo, gunakan panel `Settings → System Check` / Mode Demo atau jalankan `npm run demo:seed`.)*
+*(Catatan: Database produksi tidak lagi membawa file `auth_seed.json` di repositori. Buat akun admin pertama melalui `npm run setup:admin`. Pada `NODE_ENV=production`, server otomatis berhenti jika koneksi MariaDB/PostgreSQL gagal. Untuk menampilkan contoh data demo, gunakan panel `Settings → System Check` / Mode Demo atau jalankan `npm run demo:seed`.)*
 ```bash
 docker compose up -d --build
 ```

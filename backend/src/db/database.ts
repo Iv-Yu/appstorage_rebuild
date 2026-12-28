@@ -77,6 +77,27 @@ export function buildDbConfigFromEnv(): DbConfig {
   };
 }
 
+const DB_ENV_KEYS = [
+  'DB_CLIENT',
+  'DB_HOST',
+  'MARIADB_HOST',
+  'DB_PORT',
+  'MARIADB_PORT',
+  'DB_USER',
+  'MARIADB_USER',
+  'DB_PASSWORD',
+  'MARIADB_PASSWORD',
+  'DB_NAME',
+  'MARIADB_DATABASE'
+] as const;
+
+export function hasExplicitDbConfig(): boolean {
+  return DB_ENV_KEYS.some((key) => {
+    const value = process.env[key];
+    return typeof value === 'string' && value.trim().length > 0;
+  });
+}
+
 export const dbConfig: DbConfig = buildDbConfigFromEnv();
 
 let pool: mysql.Pool | null = null;
@@ -371,11 +392,32 @@ export async function initDatabase(options?: {
     return { isMariaDb: false, activeDriver: 'memory' };
   }
 
+  const explicitConfig = hasExplicitDbConfig();
+  if (!explicitConfig && process.env.NODE_ENV !== 'production') {
+    isSqlDbActive = false;
+    activeDriver = 'memory';
+    dbWasConfigured = false;
+    lastDbFallbackReason = null;
+    dbFallbackOccurredAt = null;
+    console.info('[FieldOps Database] Tidak ada konfigurasi database SQL di environment. Menjalankan adapter lokal mandiri (UTC, mode development).');
+    await seedMemoryDb();
+    try {
+      const { DataConsolidationService } = await import('../services/dataConsolidationService');
+      await DataConsolidationService.consolidateAll();
+      const { SnModeMigrationService } = await import('../services/snModeMigrationService');
+      await SnModeMigrationService.migrateLegacyModes();
+    } catch (migErr: unknown) {
+      console.warn('[FieldOps Database] Warning saat konsolidasi data lokal:', getErrorMessage(migErr));
+    }
+    return { isMariaDb: false, activeDriver: 'memory' };
+  }
+
   dbWasConfigured = true;
 
   if (dbConfig.client === 'postgres') {
+    let testPgPool: PgPool | null = null;
     try {
-      const testPgPool = new PgPool({
+      testPgPool = new PgPool({
         host: dbConfig.host,
         port: dbConfig.port,
         user: dbConfig.user,
@@ -413,8 +455,15 @@ export async function initDatabase(options?: {
 
       return { isMariaDb: true, activeDriver: 'postgres' };
     } catch (err: unknown) {
+      if (testPgPool) {
+        await testPgPool.end().catch(() => {});
+      }
       lastDbFallbackReason = getErrorMessage(err, 'Gagal terhubung ke PostgreSQL.');
       dbFallbackOccurredAt = new Date().toISOString();
+      if (process.env.NODE_ENV === 'production') {
+        console.error(`[FieldOps Database FATAL] Koneksi PostgreSQL (${dbConfig.host}:${dbConfig.port}) gagal di mode production: ${lastDbFallbackReason}. Server dihentikan (tanpa fallback memori).`);
+        throw new Error(`Koneksi database PostgreSQL gagal di mode production: ${lastDbFallbackReason}`);
+      }
       console.warn(`[FieldOps Database] PostgreSQL (${dbConfig.host}:${dbConfig.port}) belum terhubung (${lastDbFallbackReason}). Mengaktifkan adapter lokal mandiri (UTC).`);
       isSqlDbActive = false;
       activeDriver = 'memory';
@@ -433,8 +482,9 @@ export async function initDatabase(options?: {
     }
   }
 
+  let testPool: mysql.Pool | null = null;
   try {
-    const testPool = mysql.createPool({
+    testPool = mysql.createPool({
       host: dbConfig.host,
       port: dbConfig.port,
       user: dbConfig.user,
@@ -473,8 +523,15 @@ export async function initDatabase(options?: {
 
     return { isMariaDb: true, activeDriver: 'mariadb' };
   } catch (err: unknown) {
+    if (testPool) {
+      await testPool.end().catch(() => {});
+    }
     lastDbFallbackReason = getErrorMessage(err, 'Gagal terhubung ke MariaDB.');
     dbFallbackOccurredAt = new Date().toISOString();
+    if (process.env.NODE_ENV === 'production') {
+      console.error(`[FieldOps Database FATAL] Koneksi MariaDB (${dbConfig.host}:${dbConfig.port}) gagal di mode production: ${lastDbFallbackReason}. Server dihentikan (tanpa fallback memori).`);
+      throw new Error(`Koneksi database MariaDB gagal di mode production: ${lastDbFallbackReason}`);
+    }
     console.warn(`[FieldOps Database] MariaDB (${dbConfig.host}:${dbConfig.port}) belum terhubung (${lastDbFallbackReason}). Mengaktifkan adapter lokal mandiri (UTC).`);
     isSqlDbActive = false;
     activeDriver = 'memory';

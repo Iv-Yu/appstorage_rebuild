@@ -4,6 +4,18 @@
 
 Semua perubahan penting dan riwayat rilis proyek **FieldOps IT** dicatat secara kronologis dalam file ini.
 
+## 🔒 [Belum Dirilis] — Perbaikan Keamanan Tahap 1 (Kritis) - 2026-12-28
+### Diperbaiki
+- **Verifikasi Kata Sandi Ketat PBKDF2 SHA-256 (`backend/src/services/authService.ts`)**:
+  - Menghapus seluruh perbandingan *plain-text* dan fallback string langsung pada `AuthService.verifyPassword` (hash tersimpan tidak lagi bisa dipakai langsung sebagai kata sandi).
+  - Kini hanya menerima digest hex 32-byte (64 karakter) yang cocok melalui **PBKDF2 SHA-256 100.000 iterasi + salt** dengan perbandingan konstan `crypto.timingSafeEqual`. Akun tanpa `salt` atau `password_hash` valid ditolak; reset kata sandi akun lama dilakukan lewat `npm run setup:admin`.
+- **Pengeluaran Akun Seed dari Repositori (`memorySeed.ts`, `.gitignore`)**:
+  - Menghapus `backend/src/db/seeds/auth_seed.json` dari repositori dan memindahkan penyimpanan sementara akun dev lokal ke luar kode sumber (`.local/dev-users.json`, izin `0600`) yang masuk `.gitignore`.
+  - `persistUsersToSeed()` dinonaktifkan pada proses pengujian otomatis maupun `NODE_ENV=production`.
+- **Fail-Fast Koneksi Database Produksi (`backend/src/db/database.ts`)**:
+  - Pada `NODE_ENV=production`, kegagalan koneksi MariaDB maupun PostgreSQL kini menutup pool dan melempar error sehingga server berhenti dengan kode keluar bukan `0` (tidak lagi diam-diam jatuh ke mode memori lokal).
+  - Pada mode non-produksi tanpa variabel database eksplisit di environment, server langsung memakai adapter memori lokal tanpa error `ECONNREFUSED` palsu.
+
 ## 🏷️ [Belum Dirilis] — Fitur Cetak Label SN Katalog (`Print SN Labels`) - 2026-12-27
 ### Ditambah
 - **Menu `Print SN Labels` di Sidebar bagian `Alat Operasional`** (`AppSidebar.tsx`, `SnLabelPrintModal.tsx`, `snLabelRenderer.ts`):

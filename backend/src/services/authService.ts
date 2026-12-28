@@ -68,41 +68,30 @@ export class AuthService {
   }
 
   /**
-   * Verifikasi kata sandi dengan dukungan Plain-Text dan PBKDF2 (100.000 iterasi)
-   * Memastikan akun yang dibuat langsung di database MariaDB atau tanpa salt dapat langsung masuk
+   * Verifikasi kata sandi ketat: HANYA PBKDF2 SHA-256 (100.000 iterasi) + salt + crypto.timingSafeEqual.
+   * Tanpa salt atau hash valid (hex 32-byte), verifikasi selalu ditolak (tanpa fallback plain-text).
    */
   static verifyPassword(passwordAttempt: string, salt: string | null | undefined, storedHash: string | null | undefined): boolean {
-    if (!storedHash) return false;
-    const cleanStored = String(storedHash).trim();
-    const cleanAttempt = String(passwordAttempt).trim();
+    if (typeof passwordAttempt !== 'string' || passwordAttempt.length === 0) return false;
+    if (typeof salt !== 'string' || salt.trim().length === 0) return false;
+    if (typeof storedHash !== 'string' || storedHash.trim().length === 0) return false;
 
-    // 1. Kecocokan langsung plain-text (jika akun diisi manual di MariaDB/SQL)
-    if (cleanStored === cleanAttempt || storedHash === passwordAttempt) {
-      return true;
+    const cleanStored = storedHash.trim();
+    // Digest SHA-256 (32 byte) wajib berformat hex tepat 64 karakter
+    if (!/^[0-9a-fA-F]{64}$/.test(cleanStored)) {
+      return false;
     }
 
-    // 2. Jika tidak ada salt di database, cocokkan langsung
-    if (!salt) {
-      return cleanStored === cleanAttempt;
-    }
-
-    // 3. Verifikasi PBKDF2 SHA-256 (100.000 iterasi) jika disimpan dalam format hash
     try {
-      const attemptHash = crypto.pbkdf2Sync(cleanAttempt, salt, 100000, 32, 'sha256').toString('hex');
-      if (attemptHash.toLowerCase() === cleanStored.toLowerCase()) {
-        return true;
+      const storedBuffer = Buffer.from(cleanStored, 'hex');
+      const attemptBuffer = crypto.pbkdf2Sync(passwordAttempt, salt, 100000, 32, 'sha256');
+      if (attemptBuffer.length !== storedBuffer.length) {
+        return false;
       }
-      if (Buffer.from(attemptHash, 'hex').length === Buffer.from(cleanStored, 'hex').length) {
-        if (crypto.timingSafeEqual(Buffer.from(attemptHash, 'hex'), Buffer.from(cleanStored, 'hex'))) {
-          return true;
-        }
-      }
+      return crypto.timingSafeEqual(attemptBuffer, storedBuffer);
     } catch {
-      // Abaikan jika cleanStored bukan hex valid
+      return false;
     }
-
-    // 4. Fallback toleransi
-    return cleanStored === cleanAttempt;
   }
 
   /**
