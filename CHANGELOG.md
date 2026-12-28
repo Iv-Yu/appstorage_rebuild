@@ -4,6 +4,18 @@
 
 Semua perubahan penting dan riwayat rilis proyek **FieldOps IT** dicatat secara kronologis dalam file ini.
 
+## ♻️ [Belum Dirilis] — Refaktor Tahap 5.5: Pemecahan `ticketIntegration.ts` & `CatalogV2Manager.tsx` - 2026-12-28
+### Diubah
+- **Pemecahan `backend/src/routes/ticketIntegration.ts` (2.939 → 974 baris)** ke `backend/src/routes/ticketIntegration/`:
+  - `shared.ts` (496 baris): tipe error/log, mutex per tiket, sliding rate limiter, autentikasi API Key, dan helper transaksi bersama.
+  - `consumeService.ts` (762 baris): `executeTicketConsumption()` dan helper idempotensi/replay konsumsi tiket.
+  - `refundService.ts` (781 baris): `executeTicketRefund()` dan pengembalian stok/roll atomik.
+  - Memperluas pemeriksaan statis `FOR UPDATE OF` di `ticketConsumeForUpdateOf.test.ts` ke seluruh modul pecahan.
+- **Pemecahan `frontend/src/components/catalog/CatalogV2Manager.tsx` (2.932 → 1.830 baris)**:
+  - `CatalogProductModals.tsx` (1.147 baris): `AddProductModal` dan `EditProductModal`.
+  - `CatalogCategoryModals.tsx` (470 baris): `AddCategoryModal`, `EditCategoryModal`, `MoveProductModal`, dan `CategoryDeleteChoiceModal`.
+  - Tidak ada perubahan perilaku UI, props publik, maupun kontrak API.
+
 ## ♻️ [Belum Dirilis] — Refaktor Tahap 5.4: Penyatuan Respons HTTP 401 di `authMiddleware.ts` - 2026-12-28
 ### Diubah
 - **Helper `sendUnauthorized()`** (`backend/src/middleware/authMiddleware.ts`): Menyatukan tiga blok respons HTTP `401` yang berulang pada `requireAuth`, `requireRole`, dan `requireFeature` ke satu fungsi internal dengan kontrak status, `code`, `message`, dan metadata log `res.locals` yang identik.

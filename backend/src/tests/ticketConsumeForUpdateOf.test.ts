@@ -75,6 +75,18 @@ async function runTests(): Promise<void> {
     path.resolve(__dirname, '../routes/ticketIntegration.ts'),
     'ticketIntegration.ts'
   );
+  assertNoBareOuterJoinForUpdate(
+    path.resolve(__dirname, '../routes/ticketIntegration/shared.ts'),
+    'ticketIntegration/shared.ts'
+  );
+  assertNoBareOuterJoinForUpdate(
+    path.resolve(__dirname, '../routes/ticketIntegration/consumeService.ts'),
+    'ticketIntegration/consumeService.ts'
+  );
+  assertNoBareOuterJoinForUpdate(
+    path.resolve(__dirname, '../routes/ticketIntegration/refundService.ts'),
+    'ticketIntegration/refundService.ts'
+  );
 
   const cableLockSql = `SELECT i.*, b.kode as box_kode, b.keterangan as box_keterangan
     FROM item i
