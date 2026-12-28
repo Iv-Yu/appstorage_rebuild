@@ -289,7 +289,7 @@ export const TransactionHistory = forwardRef<TransactionHistoryHandle, Transacti
   useImperativeHandle(ref, () => ({
     exportExcel: async () => {
       try {
-        const { exportWeeklyReportToExcel } = await import('../utils/excelExporter');
+        const { exportWeeklyReportToExcel } = await import('../utils/multiFormatExporter');
         const periodSlug = getPeriodFilenameSlug(periodSelection);
         const periodLabels = getPeriodReportLabels(periodSelection.mode);
         exportWeeklyReportToExcel(

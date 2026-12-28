@@ -6,7 +6,7 @@
 import { initDatabase } from '../db/database';
 import { requireAuth, requireRole, AuthenticatedRequest } from '../middleware/authMiddleware';
 import { UserRole } from '../utils/permissions';
-import { generateInventoryExcelBuffer, sanitizeFormulaInput } from '../../../frontend/src/utils/excelExporter';
+import { generateInventoryExcelBuffer, sanitizeFormulaInput } from '../../../frontend/src/utils/multiFormatExporter';
 import exceljs from 'exceljs';
 
 let testsPassed = 0;

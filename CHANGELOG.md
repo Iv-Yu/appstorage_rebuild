@@ -4,6 +4,11 @@
 
 Semua perubahan penting dan riwayat rilis proyek **FieldOps IT** dicatat secara kronologis dalam file ini.
 
+## ♻️ [Belum Dirilis] — Refaktor Tahap 5.3: Penggabungan `excelExporter.ts` ke `multiFormatExporter.ts` - 2026-12-28
+### Diubah & Dihapus
+- **Penggabungan Modul Ekspor Excel** (`frontend/src/utils/multiFormatExporter.ts`, `frontend/src/utils/excelExporter.ts`): Memindahkan `generateInventoryExcelBuffer()`, `exportProductsToExcel()`, `exportWeeklyReportToExcel()`, alias `exportTransactionsToExcel`, serta re-export `sanitizeFormulaInput()` (CWE-1236) ke `multiFormatExporter.ts`, menghapus `excelExporter.ts`, dan meniadakan tipe `any` pada helper buffer Excel.
+- **Pembaruan Impor** (`WeeklyReport.tsx`, `TransactionHistory.tsx`, `v125Paket3Tools.test.ts`, `DOCUMENTATION.md`, `docs/PROGRESS.md`): Diarahkan ke `multiFormatExporter.ts`.
+
 ## ♻️ [Belum Dirilis] — Refaktor Tahap 5.2: Konsolidasi QR Code ke `qrcode-generator` - 2026-12-28
 ### Diubah & Dihapus
 - **Migrasi `MobileAccessModal` ke `qrcode-generator`** (`frontend/src/components/MobileAccessModal.tsx`): Mengganti `qrcode` (`toDataURL`) dengan vektor SVG menggunakan helper `buildQrVector()` dari `frontend/src/utils/snLabelRenderer.ts` (dengan quiet zone 1 modul agar mudah dipindai kamera ponsel).

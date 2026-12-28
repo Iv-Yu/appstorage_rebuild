@@ -366,7 +366,7 @@ export const WeeklyReport = forwardRef<WeeklyReportHandle, WeeklyReportProps>(({
 
   const handleExportExcel = async () => {
     try {
-      const { exportWeeklyReportToExcel } = await import('../utils/excelExporter');
+      const { exportWeeklyReportToExcel } = await import('../utils/multiFormatExporter');
       const periodSlug = getPeriodFilenameSlug(periodSelection);
       exportWeeklyReportToExcel(
         weekTransactions,

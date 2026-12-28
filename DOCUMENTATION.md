@@ -233,7 +233,7 @@ Seluruh endpoint REST berada di bawah prefix `/api/*` dengan autentikasi cookie 
    ```
 
 ### B. Proteksi Ekspor Data (Injeksi Formula CWE-1236)
-Seluruh fungsi ekspor CSV (`/api/reports/export/csv`) dan ExcelJS (`frontend/src/utils/excelExporter.ts`) wajib melewati `sanitizeFormulaInput()`, yang menambahkan awalan petik tunggal (`'`) pada nilai string yang diawali karakter eksekusi formula (`=`, `+`, `-`, `@`, `\t`, `\r`).
+Seluruh fungsi ekspor CSV (`/api/reports/export/csv`) dan ExcelJS (`frontend/src/utils/multiFormatExporter.ts`) wajib melewati `sanitizeFormulaInput()`, yang menambahkan awalan petik tunggal (`'`) pada nilai string yang diawali karakter eksekusi formula (`=`, `+`, `-`, `@`, `\t`, `\r`).
 
 ### C. Troubleshooting Umum & Penanganan Insiden
 

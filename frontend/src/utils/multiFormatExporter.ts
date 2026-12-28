@@ -16,8 +16,11 @@ import {
   formatWibDateTime,
   getWibDateKey,
   getWibParts,
+  toExcelWibWallDate,
   WIB_OFFSET_MS,
 } from './timezone';
+
+export { sanitizeFormulaInput };
 
 export type ExportDatasetId = 'catalog' | 'stock_report' | 'mutation_audit';
 export type ExportFormatId = 'pdf' | 'csv' | 'xlsx' | 'ods';
@@ -943,3 +946,394 @@ export async function exportTabularDocument(
   triggerBlobDownload(blob, filename);
   return filename;
 }
+
+type InventoryExcelFallbackItem = {
+  id?: string | number;
+  sku?: string;
+  nama?: string;
+  name?: string;
+  jenis_nama?: string;
+  category_name?: string;
+  categoryName?: string;
+  kategori?: string;
+  barcode?: string;
+  total_stok?: number;
+  quantity?: number;
+  total_dipesan?: number;
+  tipe_stok?: string;
+  unit?: string;
+  location?: string;
+  prefix_id?: string | null;
+  mode_stok?: string;
+  status_stok?: string;
+  min_stock_alert?: number;
+  minStockAlert?: number;
+};
+
+function styleExcelStatusCell(statusCell: ExcelJS.Cell, statusUpper: string): void {
+  statusCell.alignment = { horizontal: 'center', vertical: 'middle' };
+  if (statusUpper === 'HABIS') {
+    statusCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FEE2E2' } };
+    statusCell.font = { color: { argb: '991B1B' }, bold: true };
+  } else if (statusUpper === 'MENIPIS') {
+    statusCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FEF3C7' } };
+    statusCell.font = { color: { argb: '92400E' }, bold: true };
+  } else {
+    statusCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'D1FAE5' } };
+    statusCell.font = { color: { argb: '065F46' }, bold: true };
+  }
+}
+
+async function downloadExcelWorkbook(workbook: ExcelJS.Workbook, filename: string): Promise<void> {
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  triggerBlobDownload(blob, filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`);
+}
+
+/**
+ * Generate Excel workbook buffer for testing or server-side usage.
+ * Supports canonical Produk[] as well as lightweight test objects.
+ */
+export async function generateInventoryExcelBuffer(
+  items: Array<Produk | Record<string, unknown>>
+): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'FieldOps IT';
+  workbook.created = new Date();
+
+  const worksheet = workbook.addWorksheet('Katalog Inventori');
+
+  const titleRow = worksheet.addRow(['LAPORAN KATALOG INVENTORI LAPANGAN IT']);
+  titleRow.font = { name: 'Segoe UI', size: 14, bold: true, color: { argb: '0F172A' } };
+
+  const subTitleRow = worksheet.addRow([
+    `Tanggal Ditarik: ${formatWibDateTime(new Date())} | Total Master Items: ${items.length}`,
+  ]);
+  subTitleRow.font = { name: 'Segoe UI', size: 10, italic: true, color: { argb: '64748B' } };
+
+  worksheet.addRow([]);
+
+  const headers = [
+    'No',
+    'Kode SKU / ID',
+    'Kategori / Perputaran',
+    'Nama Data Barang',
+    'Jenis / Kategori',
+    'Jumlah Stok',
+    'Satuan',
+    'Stok Dipesan',
+    'Lokasi Penyimpanan',
+    'Status Stok',
+  ];
+
+  const headerRow = worksheet.addRow(headers);
+  headerRow.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: 'FFFFFF' } };
+  headerRow.height = 24;
+
+  headerRow.eachCell((cell) => {
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: '0F172A' },
+    };
+    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+  });
+
+  items.forEach((rawItem, idx: number) => {
+    const item = rawItem as InventoryExcelFallbackItem;
+    const qty = Number(item.total_stok ?? item.quantity ?? 0);
+    const reserved = Number(item.total_dipesan ?? 0);
+    const sku = item.sku || `PROD-${item.id ?? idx + 1}`;
+    const name = item.nama ?? item.name ?? '-';
+    const categoryName = item.jenis_nama ?? item.category_name ?? item.categoryName ?? '-';
+    const unit = item.tipe_stok ?? item.unit ?? 'unit';
+    const turnover = item.kategori ?? item.barcode ?? '-';
+    const location = item.location ?? (item.prefix_id || item.mode_stok || '-');
+    const statusRaw = String(item.status_stok || '').toUpperCase();
+    const minAlert = Number(item.min_stock_alert ?? item.minStockAlert ?? 0);
+    const statusText = statusRaw
+      ? statusRaw === 'HABIS'
+        ? 'HABIS'
+        : statusRaw === 'MENIPIS'
+        ? 'MENIPIS'
+        : 'AMAN'
+      : qty === 0
+      ? 'HABIS'
+      : qty <= minAlert
+      ? 'STOK TIPIS'
+      : 'AMAN';
+
+    worksheet.addRow([
+      idx + 1,
+      sanitizeFormulaInput(String(sku)),
+      sanitizeFormulaInput(String(turnover)),
+      sanitizeFormulaInput(String(name)),
+      sanitizeFormulaInput(String(categoryName)),
+      qty,
+      sanitizeFormulaInput(String(unit)),
+      reserved,
+      sanitizeFormulaInput(String(location)),
+      statusText,
+    ]);
+  });
+
+  const arrayBuffer = await workbook.xlsx.writeBuffer();
+  return Buffer.from(arrayBuffer);
+}
+
+/**
+ * Export Canonical Products Catalog to Excel (.xlsx).
+ */
+export async function exportProductsToExcel(
+  products: Produk[],
+  filename = `fieldops-katalog-${getWibDateKey(new Date())}.xlsx`
+): Promise<void> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'FieldOps IT';
+  workbook.created = new Date();
+
+  const worksheet = workbook.addWorksheet('Katalog Inventori IT');
+
+  const titleRow = worksheet.addRow(['LAPORAN KATALOG PRODUK INVENTORI IT']);
+  titleRow.font = { name: 'Segoe UI', size: 14, bold: true, color: { argb: '0F172A' } };
+
+  const subTitleRow = worksheet.addRow([
+    `Tanggal Ditarik: ${formatWibDateTime(new Date())} | Total Produk Aktif: ${products.length}`,
+  ]);
+  subTitleRow.font = { name: 'Segoe UI', size: 10, italic: true, color: { argb: '64748B' } };
+
+  worksheet.addRow([]);
+
+  const headers = [
+    'No',
+    'Jenis Barang',
+    'Nama Produk',
+    'Mode Stok',
+    'Kategori Barang',
+    'Perputaran',
+    'Aturan ID',
+    'Stok Tersedia',
+    'Stok Baru/Normal',
+    'Stok Dipesan',
+    'Stok Rusak',
+    'Satuan',
+    'Status Stok',
+    'Sebaran Box',
+  ];
+
+  const headerRow = worksheet.addRow(headers);
+  headerRow.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: 'FFFFFF' } };
+  headerRow.height = 24;
+
+  headerRow.eachCell((cell) => {
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: '0F172A' },
+    };
+    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+  });
+
+  let rowNo = 0;
+  let totalTersedia = 0;
+  let totalBaruNormal = 0;
+  let totalDipesan = 0;
+  let totalRusak = 0;
+
+  for (const p of products) {
+    rowNo++;
+    const avail = Number(p.total_stok || 0);
+    const baruNormal = Number(p.stok_baru_normal ?? avail);
+    const resv = Number(p.stok_dipesan || 0);
+    const dmg = Number(p.stok_rusak || 0);
+    totalTersedia += avail;
+    totalBaruNormal += baruNormal;
+    totalDipesan += resv;
+    totalRusak += dmg;
+
+    const statusUpper = String(p.status_stok || (avail === 0 ? 'habis' : 'aman')).toUpperCase();
+    const boxesText = (p.sebaran_box || []).map((b) => `${b.box_kode}:${b.jumlah}`).join('; ') || '-';
+    const unitLabel = p.mode_stok === 'roll_meter' ? 'roll' : (p.tipe_stok || 'unit');
+    const ruleLabel = p.sumber_id ? `${p.sumber_id.toUpperCase()}${p.prefix_id ? ` (${p.prefix_id})` : ''}` : '-';
+
+    const row = worksheet.addRow([
+      rowNo,
+      sanitizeFormulaInput(p.jenis_nama || '-'),
+      sanitizeFormulaInput(p.nama),
+      sanitizeFormulaInput(p.mode_stok === 'roll_meter' ? 'Roll/Meter' : p.mode_stok === 'jumlah' ? 'Jumlah' : 'Per ID'),
+      sanitizeFormulaInput(p.kategori_barang || 'Barang Habis Pakai'),
+      sanitizeFormulaInput(p.kategori === 'fast_moving' ? 'Fast Moving' : 'Recycle / Aset'),
+      sanitizeFormulaInput(ruleLabel),
+      avail,
+      baruNormal,
+      resv,
+      dmg,
+      sanitizeFormulaInput(unitLabel),
+      statusUpper,
+      sanitizeFormulaInput(boxesText),
+    ]);
+    row.height = 20;
+    row.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+    row.getCell(8).alignment = { horizontal: 'right', vertical: 'middle' };
+    row.getCell(9).alignment = { horizontal: 'right', vertical: 'middle' };
+    row.getCell(10).alignment = { horizontal: 'right', vertical: 'middle' };
+    row.getCell(11).alignment = { horizontal: 'right', vertical: 'middle' };
+    styleExcelStatusCell(row.getCell(13), statusUpper);
+  }
+
+  const summaryRow = worksheet.addRow([
+    'TOTAL',
+    '', '', '', '', '', '',
+    totalTersedia,
+    totalBaruNormal,
+    totalDipesan,
+    totalRusak,
+    'unit',
+    '',
+    '',
+  ]);
+  summaryRow.font = { name: 'Segoe UI', size: 10, bold: true };
+  summaryRow.height = 24;
+
+  worksheet.columns.forEach((col, index) => {
+    if (index === 0) col.width = 6;
+    else if (index === 2) col.width = 28;
+    else if (index === 13) col.width = 30;
+    else col.width = 16;
+  });
+
+  await downloadExcelWorkbook(workbook, filename);
+}
+
+/**
+ * Export Weekly Report & Canonical Transactions to valid Excel (.xlsx).
+ * Uses WIB wall-clock serial dates & CWE-1236 sanitization.
+ */
+export async function exportWeeklyReportToExcel(
+  transactions: CanonicalTransactionView[],
+  filename = `fieldops-laporan-transaksi-${getWibDateKey(new Date())}.xlsx`,
+  options?: { title?: string; periodLabel?: string }
+): Promise<void> {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'FieldOps IT';
+  workbook.created = new Date();
+
+  const worksheet = workbook.addWorksheet('Laporan Mutasi Barang');
+
+  const safeTitle = sanitizeFormulaInput(options?.title || 'LAPORAN MUTASI BARANG IT LAPANGAN');
+  const titleRow = worksheet.addRow([safeTitle]);
+  titleRow.font = { name: 'Segoe UI', size: 14, bold: true, color: { argb: '0F172A' } };
+
+  const periodPrefix = options?.periodLabel
+    ? `Periode: ${sanitizeFormulaInput(options.periodLabel)} | `
+    : '';
+  const subTitleRow = worksheet.addRow([
+    `${periodPrefix}Tanggal Ditarik: ${formatWibDateTime(new Date())} | Total Record Mutasi: ${transactions.length} Entri`,
+  ]);
+  subTitleRow.font = { name: 'Segoe UI', size: 10, italic: true, color: { argb: '64748B' } };
+
+  worksheet.addRow([]);
+
+  const headers = [
+    'No',
+    'Waktu Kejadian (WIB)',
+    'Waktu Dicatat (WIB)',
+    'Jenis Transaksi',
+    'Data Barang',
+    'Kode / SKU',
+    'Jumlah Mutasi',
+    'Satuan',
+    'No. Referensi / Tiket',
+    'Pelaku (Actor)',
+    'Dicatat Oleh',
+    'Atas Nama',
+    'Tujuan / Lokasi / Box',
+    'Catatan Lapangan',
+  ];
+
+  const headerRow = worksheet.addRow(headers);
+  headerRow.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: 'FFFFFF' } };
+  headerRow.height = 24;
+
+  headerRow.eachCell((cell) => {
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: '1E293B' },
+    };
+    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+  });
+
+  transactions.forEach((tx, idx) => {
+    const isOut = tx.type === 'OUT';
+    const isIn = tx.type === 'IN';
+    const typeLabel = isOut ? 'BARANG KELUAR' : isIn ? 'BARANG MASUK' : tx.aksi.toUpperCase();
+    const qtySigned = isOut ? -Math.abs(tx.quantity) : Math.abs(tx.quantity);
+
+    const occurredWallDate = toExcelWibWallDate(tx.occurred_at || tx.waktu);
+    const recordedWallDate = toExcelWibWallDate(tx.recorded_at || tx.waktu);
+
+    const notesWithCableInfo = tx.sub_info
+      ? tx.notes
+        ? `${tx.notes} [${tx.sub_info}]`
+        : tx.sub_info
+      : tx.notes || '-';
+
+    const row = worksheet.addRow([
+      idx + 1,
+      occurredWallDate,
+      recordedWallDate,
+      typeLabel,
+      sanitizeFormulaInput(tx.item_name || '-'),
+      sanitizeFormulaInput(tx.item_sku || '-'),
+      qtySigned,
+      sanitizeFormulaInput(tx.item_unit || 'unit'),
+      sanitizeFormulaInput(tx.reference_number || '-'),
+      sanitizeFormulaInput(tx.actor_nama || tx.performed_by || '-'),
+      sanitizeFormulaInput(tx.recorded_by_nama || tx.performed_by || '-'),
+      sanitizeFormulaInput(tx.is_on_behalf ? `Ya (${tx.on_behalf_reason || '-'})` : 'Tidak'),
+      sanitizeFormulaInput(tx.recipient_destination || tx.box_tujuan || tx.box_asal || '-'),
+      sanitizeFormulaInput(notesWithCableInfo),
+    ]);
+
+    row.height = 20;
+    row.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+
+    const occCell = row.getCell(2);
+    occCell.numFmt = 'dd/mm/yyyy hh:mm';
+    occCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+    const recCell = row.getCell(3);
+    recCell.numFmt = 'dd/mm/yyyy hh:mm';
+    recCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+    row.getCell(7).alignment = { horizontal: 'right', vertical: 'middle' };
+    row.getCell(8).alignment = { horizontal: 'center', vertical: 'middle' };
+
+    const typeCell = row.getCell(4);
+    typeCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    if (isOut) {
+      typeCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FEE2E2' } };
+      typeCell.font = { color: { argb: '991B1B' }, bold: true };
+    } else if (isIn) {
+      typeCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'D1FAE5' } };
+      typeCell.font = { color: { argb: '065F46' }, bold: true };
+    } else {
+      typeCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'E2E8F0' } };
+      typeCell.font = { color: { argb: '1E293B' }, bold: true };
+    }
+  });
+
+  worksheet.columns.forEach((col, index) => {
+    if (index === 0) col.width = 6;
+    else if (index === 1 || index === 2) col.width = 20;
+    else if (index === 4 || index === 13) col.width = 32;
+    else col.width = 18;
+  });
+
+  await downloadExcelWorkbook(workbook, filename);
+}
+
+export const exportTransactionsToExcel = exportWeeklyReportToExcel;
