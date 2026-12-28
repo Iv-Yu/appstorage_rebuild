@@ -78,3 +78,9 @@ Pesan bawaan dari jaringan dan status server ada di `src/services/httpClient.ts`
 - **Galat verifikasi netral**: Bila kode salah, kedaluwarsa, hangus (5 salah), atau kuota habis, tampilkan satu pesan umum: *"Kode verifikasi tidak valid, sudah kedaluwarsa, atau batas percobaan telah tercapai. Silakan minta kode baru."*
 - **Istilah baku tambahan**: gunakan **"Nomor WhatsApp"** (bukan "No HP/WA opsional"), **"Kode Verifikasi WhatsApp (6 Digit)"**, dan **"Format Nomor Tujuan"** (`08xxxxxxxx` / `62xxxxxxxx` / `+62xxxxxxxx`).
 
+## Label & cetak SN (`Print SN Labels`)
+
+- **Menu sidebar**: Gunakan **`Print SN Labels`** pada grup **Alat Operasional** (selaras dengan konvensi nama menu bahasa Inggris).
+- **Keterangan & tombol**: Gunakan label mode singkat **`QR Code`**, **`Barcode 1D`**, **`Teks SN`**, jenis kertas **`Kertas A4`** / **`Thermal Kecil`**, serta tombol aksi **`Cetak Label SN`**.
+- **Isi cetak**: Setiap label cetak hanya menampilkan **SN** dan **Nama Produk**.
+

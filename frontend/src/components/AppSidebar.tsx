@@ -21,6 +21,7 @@ import {
   PanelLeftOpen,
   Printer,
   RotateCcw,
+  ScanBarcode,
   Settings,
   Smartphone,
   Sun,
@@ -50,6 +51,7 @@ export interface AppSidebarProps {
   onOpenGoLive: () => void;
   onOpenMobileAccess: () => void;
   onOpenLabelPrint?: () => void;
+  onOpenSnLabelPrint?: () => void;
   onOpenExportMenu?: () => void;
 }
 
@@ -87,6 +89,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   onOpenGoLive,
   onOpenMobileAccess,
   onOpenLabelPrint,
+  onOpenSnLabelPrint,
   onOpenExportMenu,
 }) => {
   const {
@@ -261,6 +264,15 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       iconColorClass: 'text-fg-muted',
       visible: canViewReports,
       onAction: () => onOpenLabelPrint?.(),
+    },
+    {
+      id: 'sn-label',
+      label: 'Print SN Labels',
+      description: 'Cetak label SN (QR, Barcode 1D, Teks) A4 & thermal',
+      icon: ScanBarcode,
+      iconColorClass: 'text-fg-muted',
+      visible: canViewCatalog,
+      onAction: () => onOpenSnLabelPrint?.(),
     },
     {
       id: 'export',

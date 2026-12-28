@@ -464,7 +464,41 @@ export const api = {
       { method: 'POST', body: JSON.stringify(payload) },
       'Checklist belum bisa disimpan. Coba lagi.'
     );
+  },
+
+  async getSnLabelItems(params?: {
+    jenisId?: number;
+    produkId?: number;
+    conditionGroup?: 'all' | 'normal' | 'rusak';
+    search?: string;
+    limit?: number;
+  }): Promise<SnLabelItem[]> {
+    const qs = new URLSearchParams();
+    if (params?.jenisId) qs.set('jenis_id', String(params.jenisId));
+    if (params?.produkId) qs.set('produk_id', String(params.produkId));
+    if (params?.conditionGroup && params.conditionGroup !== 'all') {
+      qs.set('condition_group', params.conditionGroup);
+    }
+    if (params?.search?.trim()) qs.set('search', params.search.trim());
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const query = qs.toString();
+    const { data } = await requestJson<{ success: boolean; items?: SnLabelItem[] }>(
+      `/api/stock/sn-labels${query ? `?${query}` : ''}`
+    );
+    return Array.isArray(data.items) ? data.items : [];
   }
 };
+
+export interface SnLabelItem {
+  id: string;
+  kode_id: string;
+  produk_id: number;
+  nama_produk: string;
+  jenis_id: number;
+  jenis_nama: string;
+  kondisi: string;
+  status: string;
+  mode_stok: string;
+}
 
 export const apiService = api;

@@ -433,6 +433,61 @@ export function handleStockMemoryQuery(cleanSql: string, upper: string, params: 
     });
   }
 
+  if (
+    upper.startsWith('SELECT I.ID, I.KODE_ID, I.PRODUK_ID, P.NAMA AS NAMA_PRODUK') &&
+    upper.includes('FROM ITEM I')
+  ) {
+    const demoFilter = getDemoPartitionFilter(upper);
+    let pIdx = 0;
+    const filterJenisId = upper.includes('P.JENIS_ID = ?') ? Number(params[pIdx++]) : null;
+    const filterProdukId = upper.includes('I.PRODUK_ID = ?') ? Number(params[pIdx++]) : null;
+    const hasSearch = upper.includes('LIKE UPPER(?)');
+    const searchToken = hasSearch ? String(params[pIdx] || '').replace(/%/g, '').toUpperCase() : '';
+    if (hasSearch) pIdx += 3;
+    const limitVal = Number(params[pIdx] || 500);
+
+    let list = Array.from(memoryStore.item_v2.values())
+      .filter((i) => {
+        if (!matchesDemoPartition(i, demoFilter)) return false;
+        if (i.status !== 'aktif' && i.status !== 'dipesan') return false;
+        if (!String(i.kode_id || '').trim()) return false;
+        const p = memoryStore.produk.get(Number(i.produk_id));
+        if (!p || !(p.aktif === 1 || p.aktif === true) || !matchesDemoPartition(p, demoFilter)) return false;
+        const j = memoryStore.jenis.get(Number(p.jenis_id));
+        if (!j) return false;
+        if (filterJenisId && Number(p.jenis_id) !== filterJenisId) return false;
+        if (filterProdukId && Number(i.produk_id) !== filterProdukId) return false;
+        if (upper.includes("I.KONDISI <> 'RUSAK'") && i.kondisi === 'Rusak') return false;
+        if (upper.includes("I.KONDISI = 'RUSAK'") && i.kondisi !== 'Rusak') return false;
+        if (searchToken) {
+          const hay = `${i.kode_id || ''} ${p.nama || ''} ${j.nama || ''}`.toUpperCase();
+          if (!hay.includes(searchToken)) return false;
+        }
+        return true;
+      })
+      .map((i) => {
+        const p = memoryStore.produk.get(Number(i.produk_id))!;
+        const j = memoryStore.jenis.get(Number(p.jenis_id))!;
+        return {
+          id: String(i.id),
+          kode_id: String(i.kode_id),
+          produk_id: Number(i.produk_id),
+          nama_produk: String(p.nama || ''),
+          jenis_id: Number(p.jenis_id),
+          jenis_nama: String(j.nama || ''),
+          kondisi: String(i.kondisi || 'Baik'),
+          status: String(i.status || 'aktif'),
+          mode_stok: String(p.mode_stok || 'per_id')
+        };
+      });
+
+    list.sort((a, b) => a.nama_produk.localeCompare(b.nama_produk) || a.kode_id.localeCompare(b.kode_id));
+    if (Number.isFinite(limitVal) && limitVal > 0) {
+      list = list.slice(0, limitVal);
+    }
+    return list;
+  }
+
   if (upper.startsWith('SELECT I.*') && upper.includes('FROM ITEM I')) {
     const demoFilter = getDemoPartitionFilter(upper);
     const enrichItem = (match: any) => {

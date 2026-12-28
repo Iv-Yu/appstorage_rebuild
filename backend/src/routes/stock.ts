@@ -32,6 +32,29 @@ router.get('/check-id/:kode_id', requireAuth, async (req, res) => {
   }
 });
 
+router.get('/sn-labels', requireAuth, async (req, res) => {
+  try {
+    const rawJenisId = req.query.jenis_id ? parseInt(String(req.query.jenis_id), 10) : undefined;
+    const rawProdukId = req.query.produk_id ? parseInt(String(req.query.produk_id), 10) : undefined;
+    const rawGroup = String(req.query.condition_group || 'all').toLowerCase();
+    const conditionGroup = rawGroup === 'normal' ? 'normal' : rawGroup === 'rusak' ? 'rusak' : 'all';
+    const search = req.query.search ? String(req.query.search).slice(0, 120) : undefined;
+    const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 500;
+
+    const items = await StockService.getSnLabelItems({
+      jenisId: rawJenisId && Number.isFinite(rawJenisId) && rawJenisId > 0 ? rawJenisId : undefined,
+      produkId: rawProdukId && Number.isFinite(rawProdukId) && rawProdukId > 0 ? rawProdukId : undefined,
+      conditionGroup,
+      search,
+      limit: Number.isFinite(limit) && limit > 0 ? Math.min(limit, 1000) : 500
+    });
+    return res.json({ success: true, items });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Gagal memuat daftar label SN.';
+    return res.status(500).json({ success: false, message });
+  }
+});
+
 router.get('/products/:id/items', requireAuth, async (req, res) => {
   try {
     const produkId = parseInt(String(req.params.id), 10);

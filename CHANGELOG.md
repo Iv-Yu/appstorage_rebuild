@@ -4,6 +4,23 @@
 
 Semua perubahan penting dan riwayat rilis proyek **FieldOps IT** dicatat secara kronologis dalam file ini.
 
+## 🏷️ [Belum Dirilis] — Fitur Cetak Label SN Katalog (`Print SN Labels`) - 2026-12-27
+### Ditambah
+- **Menu `Print SN Labels` di Sidebar bagian `Alat Operasional`** (`AppSidebar.tsx`, `SnLabelPrintModal.tsx`, `snLabelRenderer.ts`):
+  - Mendukung 3 mode kode label: **QR Code** (SVG vektor `qrcode-generator`), **Barcode 1D Code 128** (SVG vektor `@zxing/library` dengan fallback teks aman untuk karakter non-ASCII), dan **Teks SN saja**.
+  - Mendukung 2 format kertas: **Kertas A4 Grid Stiker** (`3×8`, `3×10`, `2×6`, slot awal, dan saklar garis potong) serta **Thermal Kecil** (`50×30`, `40×30`, `58×40`, `33×15 mm`, dan ukuran kustom `20–120 × 12–120 mm`).
+  - Setiap label menampilkan **SN** dan **Nama Produk** saja dengan isolasi portal `@media print` & aturan `@page` dinamis terpisah dari `Batch QR Labels`, tanpa `dangerouslySetInnerHTML`.
+  - Dilengkapi filter kategori, produk, kondisi, pencarian SN/nama produk, serta pengaturan jumlah salinan `1–20` per SN.
+- **Endpoint Baca `GET /api/stock/sn-labels`** (`stock.ts`, `stockService.ts`, `stockMemory.ts`):
+  - Mengambil seluruh item stok aktif ber-SN lintas katalog dalam satu request terproteksi `requireAuth`, terisolasi mode demo, dengan paritas MariaDB, PostgreSQL, dan memori lokal.
+
+### Diperbaiki
+- **Tampilan Modal `Print SN Labels` & Segmented Control** (`SnLabelPrintModal.tsx`):
+  - Menyelaraskan shell modal dengan **`Batch QR Labels`** (`max-w-6xl`, header gelap `ui-modal-header` dengan chip ukuran aktif dinamis, tombol utama `Cetak Sekarang (Ctrl+P)`, panel kontrol kiri `lg:col-span-4`, area pratinjau kanan `lg:col-span-8`, kotak ringkasan cetak, dan footer skala cetak).
+  - Memperbaiki *segmented control* **Format Kode Label**, **Jenis Kertas**, dan tab mobile agar ikon & label sejajar satu baris dan memakai kontras teks terang di atas highlight aktif (`bg-accent-solid-hover` + `text-on-solid`).
+  - Menyusun ulang dropdown filter (**Kategori**, **Produk**, **Kondisi**) selebar penuh di sidebar kontrol agar teks opsi tidak lagi terpotong.
+  - Menambahkan pintasan keyboard `Escape` (tutup) dan `Ctrl/Cmd+P` (cetak label saat siap).
+
 ## 🐞 [Belum Dirilis] — Pendaftaran Migrasi Otomatis `24` & `25` (`password_reset_otps`) - 2026-12-27
 ### Diperbaiki
 - **Error `relation "password_reset_otps" does not exist` pada Reset Kata Sandi OTP** (`backend/src/db/migrator.ts`):

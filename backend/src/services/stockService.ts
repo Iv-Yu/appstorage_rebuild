@@ -2334,4 +2334,91 @@ export class StockService {
 
     throw new Error('Parameter pemindahan unit tidak lengkap.');
   }
+
+  static async getSnLabelItems(options?: {
+    jenisId?: number;
+    produkId?: number;
+    conditionGroup?: 'all' | 'normal' | 'rusak';
+    search?: string;
+    limit?: number;
+  }): Promise<Array<{
+    id: string;
+    kode_id: string;
+    produk_id: number;
+    nama_produk: string;
+    jenis_id: number;
+    jenis_nama: string;
+    kondisi: string;
+    status: string;
+    mode_stok: string;
+  }>> {
+    const showDemo = await isDemoModeEnabled();
+    const limit = Math.min(Math.max(Number(options?.limit) || 500, 1), 1000);
+    const params: unknown[] = [];
+    const conditions: string[] = [
+      'p.aktif = 1',
+      "i.status IN ('aktif', 'dipesan')",
+      "TRIM(COALESCE(i.kode_id, '')) <> ''"
+    ];
+
+    if (options?.jenisId && Number.isFinite(options.jenisId) && options.jenisId > 0) {
+      conditions.push('p.jenis_id = ?');
+      params.push(Math.floor(options.jenisId));
+    }
+
+    if (options?.produkId && Number.isFinite(options.produkId) && options.produkId > 0) {
+      conditions.push('i.produk_id = ?');
+      params.push(Math.floor(options.produkId));
+    }
+
+    if (options?.conditionGroup === 'normal') {
+      conditions.push("(i.kondisi IS NULL OR i.kondisi <> 'Rusak')");
+    } else if (options?.conditionGroup === 'rusak') {
+      conditions.push("i.kondisi = 'Rusak'");
+    }
+
+    const cleanSearch = String(options?.search || '').trim();
+    if (cleanSearch) {
+      const pattern = `%${cleanSearch}%`;
+      conditions.push('(UPPER(i.kode_id) LIKE UPPER(?) OR UPPER(p.nama) LIKE UPPER(?) OR UPPER(j.nama) LIKE UPPER(?))');
+      params.push(pattern, pattern, pattern);
+    }
+
+    params.push(limit);
+
+    const rows = await executeQuery<{
+      id: string;
+      kode_id: string;
+      produk_id: number;
+      nama_produk: string;
+      jenis_id: number;
+      jenis_nama: string;
+      kondisi: string;
+      status: string;
+      mode_stok: string;
+    }>(
+      `SELECT i.id, i.kode_id, i.produk_id, p.nama AS nama_produk, p.jenis_id,
+              j.nama AS jenis_nama, COALESCE(i.kondisi, 'Baik') AS kondisi,
+              i.status, COALESCE(p.mode_stok, 'per_id') AS mode_stok
+       FROM item i
+       JOIN produk p ON i.produk_id = p.id
+       JOIN jenis j ON p.jenis_id = j.id
+       WHERE ${conditions.join(' AND ')}${demoModeSqlPredicate('i', showDemo)}${demoModeSqlPredicate('p', showDemo)}
+       ORDER BY p.nama ASC, i.kode_id ASC
+       LIMIT ?`,
+      params
+    );
+
+    return rows.map((row) => ({
+      id: String(row.id),
+      kode_id: String(row.kode_id),
+      produk_id: Number(row.produk_id),
+      nama_produk: String(row.nama_produk || ''),
+      jenis_id: Number(row.jenis_id),
+      jenis_nama: String(row.jenis_nama || ''),
+      kondisi: String(row.kondisi || 'Baik'),
+      status: String(row.status || 'aktif'),
+      mode_stok: String(row.mode_stok || 'per_id')
+    }));
+  }
 }

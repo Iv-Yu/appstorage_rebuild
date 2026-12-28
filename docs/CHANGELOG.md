@@ -4,6 +4,16 @@
 
 Semua perubahan penting dan riwayat rilis proyek **FieldOps IT** dicatat secara kronologis dalam file ini.
 
+## 🏷️ [Belum Dirilis] — Fitur Cetak Label SN Katalog (`Print SN Labels`) - 2026-12-27
+### Ditambah
+- **Menu `Print SN Labels` di Sidebar bagian `Alat Operasional`** (`AppSidebar.tsx`, `SnLabelPrintModal.tsx`, `snLabelRenderer.ts`):
+  - Mendukung **QR Code**, **Barcode 1D (Code 128)**, dan **Teks SN saja** pada **Kertas A4 Grid** (`3×8`, `3×10`, `2×6`, slot awal, garis potong) maupun **Thermal Kecil** (`50×30`, `40×30`, `58×40`, `33×15 mm`, & kustom mm) dengan isi bersih hanya **SN** dan **Nama Produk**.
+  - Filter kategori, produk, kondisi, pencarian, jumlah salinan `1–20`, dan isolasi cetak portal terpisah.
+- **Endpoint `GET /api/stock/sn-labels`**: Baca item aktif ber-SN lintas katalog terisolasi mode demo (paritas MariaDB, PostgreSQL, & memori lokal).
+
+### Diperbaiki
+- **Tampilan Modal `Print SN Labels` & Segmented Control** (`SnLabelPrintModal.tsx`): Diselaraskan dengan **`Batch QR Labels`** (header gelap `ui-modal-header` + tombol `Cetak Sekarang (Ctrl+P)`, split `lg:col-span-4` / `lg:col-span-8`, kotak ringkasan, dan footer skala cetak). Memperbaiki kontras & perataan ikon-teks *segmented control* (`bg-accent-solid-hover` + `text-on-solid`), menyusun dropdown filter penuh tanpa terpotong, serta menambah pintasan `Escape` dan `Ctrl/Cmd+P`.
+
 ## 🐞 [Belum Dirilis] — Pendaftaran Migrasi Otomatis `24` & `25` (`password_reset_otps`) - 2026-12-27
 ### Diperbaiki
 - **Error `relation "password_reset_otps" does not exist` pada Reset Kata Sandi OTP** (`backend/src/db/migrator.ts`):

@@ -23,5 +23,19 @@
     "password_hash": "e7f92ecc60d392e63b070117953eca4e00e3611b32999a6d1b47d5f740fcf80c",
     "salt": "fc0b5a417dc41ec981d7618c64d85433",
     "status": "ACTIVE"
+  },
+  {
+    "id": "u-2731bd2a-7b13-4424-a7a3-a0741b7632f0",
+    "username": "santos",
+    "name": "Santos",
+    "email": "santos@fieldops.local",
+    "role": "developer",
+    "department": "IT Ops",
+    "phone": "",
+    "status": "ACTIVE",
+    "password_hash": "58bde93f19ca9e8ae767eed5b54c6beb48a10c50516e3df476f8f197e03325c9",
+    "salt": "39d107ea10980baad8c4af65a00902cb",
+    "is_master_admin": true,
+    "created_at": "2026-12-28T01:27:09.406Z"
   }
 ]

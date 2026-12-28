@@ -44,6 +44,7 @@ const UserRoleSwitcher = lazy(() => import('./components/UserRoleSwitcher').then
 const GoLiveModal = lazy(() => import('./components/GoLiveModal').then(m => ({ default: m.GoLiveModal })));
 const MobileAccessModal = lazy(() => import('./components/MobileAccessModal').then(m => ({ default: m.MobileAccessModal })));
 const BatchLabelPrintModal = lazy(() => import('./components/BatchLabelPrintModal').then(m => ({ default: m.BatchLabelPrintModal })));
+const SnLabelPrintModal = lazy(() => import('./components/SnLabelPrintModal').then(m => ({ default: m.SnLabelPrintModal })));
 const ExportMenuModal = lazy(() => import('./components/ExportMenuModal').then(m => ({ default: m.ExportMenuModal })));
 
 const SIDEBAR_STORAGE_KEY = 'fieldops_sidebar_expanded';
@@ -105,6 +106,7 @@ const AppContent: React.FC = () => {
   const [isGoLiveOpen, setIsGoLiveOpen] = useState(false);
   const [isMobileAccessOpen, setIsMobileAccessOpen] = useState(false);
   const [isLabelPrintOpen, setIsLabelPrintOpen] = useState(false);
+  const [isSnLabelPrintOpen, setIsSnLabelPrintOpen] = useState(false);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
 
   const [isPrintOpen, setIsPrintOpen] = useState(false);
@@ -283,6 +285,7 @@ const AppContent: React.FC = () => {
         onOpenGoLive={() => setIsGoLiveOpen(true)}
         onOpenMobileAccess={() => setIsMobileAccessOpen(true)}
         onOpenLabelPrint={() => setIsLabelPrintOpen(true)}
+        onOpenSnLabelPrint={() => setIsSnLabelPrintOpen(true)}
         onOpenExportMenu={() => setIsExportMenuOpen(true)}
       />
 
@@ -500,6 +503,15 @@ const AppContent: React.FC = () => {
           <BatchLabelPrintModal
             isOpen={isLabelPrintOpen}
             onClose={() => setIsLabelPrintOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {isSnLabelPrintOpen && isFeatureEnabled(user, 'catalog_view') && (
+        <Suspense fallback={<ModalSkeleton />}>
+          <SnLabelPrintModal
+            isOpen={isSnLabelPrintOpen}
+            onClose={() => setIsSnLabelPrintOpen(false)}
           />
         </Suspense>
       )}
