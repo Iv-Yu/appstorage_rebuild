@@ -173,6 +173,75 @@ router.post('/test-gateway', requireAuth, requireRole(['developer']), async (req
   }
 });
 
+// GET /api/whatsapp/groups (Khusus Developer - Ambil daftar grup dari gateway yang mendukung, mis. Zidnz)
+router.get('/groups', requireAuth, requireRole(['developer']), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const rawGwId = String(req.query.gatewayId || 'gateway1').trim();
+    const gwId: WaGatewayId | null = rawGwId === 'gateway2' ? 'gateway2' : rawGwId === 'gateway1' ? 'gateway1' : null;
+    if (!gwId) {
+      return res.status(400).json({ success: false, message: 'gatewayId harus berupa "gateway1" atau "gateway2".' });
+    }
+    const result = await WhatsappAlertService.listGroups(gwId);
+    const statusCode = result.success ? 200 : (result.httpStatus === 401 ? 502 : 400);
+    return res.status(statusCode).json({
+      success: result.success,
+      gatewayId: result.gatewayId,
+      groups: result.groups,
+      message: result.message
+    });
+  } catch (err: unknown) {
+    sendInternalError(res, err, 'GET /api/whatsapp/groups');
+  }
+});
+
+// POST /api/whatsapp/send-media (Kirim gambar/media via URL publik melalui gateway Zidnz)
+router.post('/send-media', requireAuth, requireFeature('wa_alert_recipients'), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const target = typeof req.body?.target === 'string' ? req.body.target.trim() : '';
+    const imageUrl = typeof req.body?.imageUrl === 'string' ? req.body.imageUrl.trim() : '';
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : undefined;
+    const rawGwId = req.body?.gatewayId;
+    let gatewayId: WaGatewayId | undefined;
+    if (rawGwId !== undefined && rawGwId !== null && String(rawGwId).trim() !== '') {
+      const normalized = String(rawGwId).trim();
+      if (normalized !== 'gateway1' && normalized !== 'gateway2') {
+        return res.status(400).json({ success: false, message: 'gatewayId harus berupa "gateway1" atau "gateway2".' });
+      }
+      gatewayId = normalized;
+    }
+
+    if (!target || !imageUrl) {
+      return res.status(400).json({ success: false, message: 'target dan imageUrl wajib diisi.' });
+    }
+
+    const operator = { id: req.user!.id, name: req.user!.name };
+    const result = await WhatsappAlertService.sendMediaAlert({
+      target,
+      imageUrl,
+      message,
+      gatewayId,
+      operator
+    });
+
+    const statusCode = result.success
+      ? 200
+      : result.isTimeout
+        ? 504
+        : result.httpStatus === 404
+          ? 404
+          : result.httpStatus === 429
+            ? 429
+            : 400;
+
+    return res.status(statusCode).json(result);
+  } catch (err: unknown) {
+    res.status(400).json({
+      success: false,
+      message: getErrorMessage(err, 'Gagal mengirim media WhatsApp.')
+    });
+  }
+});
+
 // GET /api/whatsapp/logs (Riwayat Pengiriman WA Alert)
 router.get('/logs', requireAuth, requireFeature('wa_alert_recipients'), async (req: Request, res: Response) => {
   try {

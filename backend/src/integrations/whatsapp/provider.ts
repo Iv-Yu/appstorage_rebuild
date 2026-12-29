@@ -14,14 +14,37 @@ export interface SendMessageOptions {
   isOtp?: boolean;
 }
 
+export interface SendMediaOptions {
+  caption?: string;
+}
+
 export interface SendResult {
   success: boolean;
   details: string;
   httpStatus?: number;
+  messageId?: string;
   usedNativeTyping?: boolean;
+  isConfigError?: boolean;
+  isTimeout?: boolean;
+  retryable?: boolean;
+}
+
+export interface WaGroupInfo {
+  id: string;
+  name: string;
+  participantsCount?: number;
+}
+
+export interface ListGroupsResult {
+  success: boolean;
+  groups: WaGroupInfo[];
+  details: string;
+  httpStatus?: number;
   isConfigError?: boolean;
 }
 
 export interface WhatsAppProvider {
   sendMessage(to: string, text: string, options?: SendMessageOptions): Promise<SendResult>;
+  sendImageUrl?(to: string, imageUrl: string, options?: SendMediaOptions): Promise<SendResult>;
+  listGroups?(): Promise<ListGroupsResult>;
 }

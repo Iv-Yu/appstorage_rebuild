@@ -10,7 +10,7 @@
 
 import { executeQuery, memoryStore } from '../db/database';
 import { FonnteProvider, WaGatewayProviderType } from '../integrations/whatsapp/fonnte';
-import { SendMessageOptions, WaWebhookAuthMode, WhatsAppProvider } from '../integrations/whatsapp/provider';
+import { ListGroupsResult, SendMessageOptions, WaWebhookAuthMode, WhatsAppProvider } from '../integrations/whatsapp/provider';
 import {
   calculateTypingSimulation,
   defaultSleep,
@@ -178,9 +178,11 @@ function buildDefaultGateways(primaryUrl?: string, primaryToken?: string): {
   gateway1: WaGatewayConfig;
   gateway2: WaGatewayConfig;
 } {
-  const gw1Url = (primaryUrl || process.env.WHATSAPP_API_URL || 'https://api.fonnte.com/send').trim();
+  const gw1Provider = normalizeProviderType(process.env.WHATSAPP_GATEWAY_TYPE);
+  const gw2Provider = normalizeProviderType(process.env.WHATSAPP_GATEWAY2_TYPE);
+  const gw1Url = (primaryUrl || process.env.WHATSAPP_API_URL || (gw1Provider === 'zidnz' ? '' : 'https://api.fonnte.com/send')).trim();
   const gw1Token = (primaryToken !== undefined ? primaryToken : process.env.WHATSAPP_API_TOKEN || '').trim();
-  const gw2Url = (process.env.WHATSAPP_GATEWAY2_URL || 'https://api.fonnte.com/send').trim();
+  const gw2Url = (process.env.WHATSAPP_GATEWAY2_URL || (gw2Provider === 'zidnz' ? '' : 'https://api.fonnte.com/send')).trim();
   const gw2Token = (process.env.WHATSAPP_GATEWAY2_TOKEN || '').trim();
   return {
     gateway1: {
@@ -188,20 +190,20 @@ function buildDefaultGateways(primaryUrl?: string, primaryToken?: string): {
       label: 'Gateway 1 (Utama)',
       name: 'Gateway 1 (Utama)',
       enabled: true,
-      provider: 'fonnte',
+      provider: gw1Provider,
       apiUrl: gw1Url,
       apiToken: gw1Token,
-      phoneFormat: '08'
+      phoneFormat: gw1Provider === 'zidnz' ? '62' : '08'
     },
     gateway2: {
       id: 'gateway2',
       label: 'Gateway 2 (Cadangan)',
       name: 'Gateway 2 (Cadangan)',
       enabled: Boolean(gw2Token),
-      provider: 'fonnte',
+      provider: gw2Provider,
       apiUrl: gw2Url,
       apiToken: gw2Token,
-      phoneFormat: '08'
+      phoneFormat: gw2Provider === 'zidnz' ? '62' : '08'
     }
   };
 }
@@ -243,7 +245,8 @@ function maskToken(token?: string): string {
 }
 
 function normalizeProviderType(val?: string | null): WaGatewayProviderType {
-  if (val === 'wablas' || val === 'webhook') return val;
+  const normalized = typeof val === 'string' ? val.trim().toLowerCase() : '';
+  if (normalized === 'wablas' || normalized === 'webhook' || normalized === 'zidnz') return normalized;
   return 'fonnte';
 }
 
@@ -283,28 +286,30 @@ function normalizeGateways(
         ? raw2.name.trim().slice(0, 60)
         : defaults.gateway2.label;
 
+  const gw1Provider = normalizeProviderType(raw1.provider || defaults.gateway1.provider);
   const gw1: WaGatewayConfig = {
     id: 'gateway1',
     label: label1,
     name: label1,
     enabled: raw1.enabled !== undefined ? Boolean(raw1.enabled) : defaults.gateway1.enabled,
-    provider: normalizeProviderType(raw1.provider),
+    provider: gw1Provider,
     apiUrl: typeof raw1.apiUrl === 'string' && raw1.apiUrl.trim() ? raw1.apiUrl.trim() : defaults.gateway1.apiUrl,
     apiToken: typeof raw1.apiToken === 'string' ? raw1.apiToken.trim() : defaults.gateway1.apiToken,
-    phoneFormat: normalizeWaPhoneFormat(raw1.phoneFormat),
+    phoneFormat: gw1Provider === 'zidnz' ? '62' : normalizeWaPhoneFormat(raw1.phoneFormat),
     webhookAuthMode: normalizeWebhookAuthMode(raw1.webhookAuthMode),
     webhookHeaderName: normalizeWebhookHeaderName(raw1.webhookHeaderName)
   };
 
+  const gw2Provider = normalizeProviderType(raw2.provider || defaults.gateway2.provider);
   const gw2: WaGatewayConfig = {
     id: 'gateway2',
     label: label2,
     name: label2,
     enabled: raw2.enabled !== undefined ? Boolean(raw2.enabled) : defaults.gateway2.enabled,
-    provider: normalizeProviderType(raw2.provider),
+    provider: gw2Provider,
     apiUrl: typeof raw2.apiUrl === 'string' && raw2.apiUrl.trim() ? raw2.apiUrl.trim() : defaults.gateway2.apiUrl,
     apiToken: typeof raw2.apiToken === 'string' ? raw2.apiToken.trim() : defaults.gateway2.apiToken,
-    phoneFormat: normalizeWaPhoneFormat(raw2.phoneFormat),
+    phoneFormat: gw2Provider === 'zidnz' ? '62' : normalizeWaPhoneFormat(raw2.phoneFormat),
     webhookAuthMode: normalizeWebhookAuthMode(raw2.webhookAuthMode),
     webhookHeaderName: normalizeWebhookHeaderName(raw2.webhookHeaderName)
   };
@@ -647,14 +652,25 @@ export class WhatsappAlertService {
     configOverride?: { gatewayMode: WaGatewayMode; gateways: { gateway1: WaGatewayConfig; gateway2: WaGatewayConfig } },
     customProvider?: WhatsAppProvider,
     sendOptions?: SendMessageOptions & { waitNonNativeTypingMs?: number; sleepFn?: (ms: number) => Promise<void> }
-  ): Promise<{ success: boolean; details: string; hasAnyToken: boolean; usedGateway: string | null }> {
+  ): Promise<{
+    success: boolean;
+    details: string;
+    hasAnyToken: boolean;
+    usedGateway: string | null;
+    isTimeout?: boolean;
+    httpStatus?: number;
+    messageId?: string;
+  }> {
     if (customProvider) {
       const res = await customProvider.sendMessage(target, message, sendOptions);
       return {
         success: res.success,
         details: res.details,
         hasAnyToken: true,
-        usedGateway: 'custom'
+        usedGateway: 'custom',
+        isTimeout: res.isTimeout,
+        httpStatus: res.httpStatus,
+        messageId: res.messageId
       };
     }
 
@@ -677,7 +693,7 @@ export class WhatsappAlertService {
     const sleepFn = sendOptions?.sleepFn ?? defaultSleep;
 
     if (internal.gatewayMode === 'parallel') {
-      const hasAnyNonNative = activeGateways.some((g) => g.provider !== 'fonnte');
+      const hasAnyNonNative = activeGateways.some((g) => g.provider !== 'fonnte' && g.provider !== 'zidnz');
       if (hasAnyNonNative && waitMs > 0) {
         await sleepFn(waitMs);
       }
@@ -691,15 +707,21 @@ export class WhatsappAlertService {
       );
 
       let anySuccess = false;
+      let anyTimeout = false;
+      let lastMessageId: string | undefined;
       const detailsList: string[] = [];
       const succeededGateways: string[] = [];
 
       for (const item of settled) {
         if (item.status === 'fulfilled') {
           detailsList.push(`[${item.value.gw.label}] ${item.value.res.details}`);
+          if (item.value.res.isTimeout) {
+            anyTimeout = true;
+          }
           if (item.value.res.success) {
             anySuccess = true;
             succeededGateways.push(item.value.gw.id);
+            if (item.value.res.messageId) lastMessageId = item.value.res.messageId;
           }
         } else {
           detailsList.push(`[Gateway Error] ${String(item.reason)}`);
@@ -712,17 +734,22 @@ export class WhatsappAlertService {
         success: anySuccess,
         details: finalDetails,
         hasAnyToken,
-        usedGateway: succeededGateways.length > 0 ? succeededGateways.join('+') : null
+        usedGateway: succeededGateways.length > 0 ? succeededGateways.join('+') : null,
+        isTimeout: anyTimeout || undefined,
+        messageId: lastMessageId
       };
     }
 
     // Mode Failover Otomatis: coba Gateway aktif #1, jika gagal lanjut ke #2
+    // Pengecualian Zidnz: timeout atau HTTP 404 (nomor tidak terdaftar WA) menghentikan failover
     const attemptLogs: string[] = [];
     let waitedForTyping = false;
+    let lastHttpStatus: number | undefined;
+    let stoppedOnTimeout = false;
 
     for (const gw of activeGateways) {
-      // Untuk provider non-Fonnte (Wablas / Webhook), lakukan jeda ketikan di antrean backend sekali saja
-      if (!waitedForTyping && gw.provider !== 'fonnte' && waitMs > 0) {
+      // Untuk provider non-Fonnte/non-Zidnz (Wablas / Webhook), lakukan jeda ketikan di antrean backend sekali saja
+      if (!waitedForTyping && gw.provider !== 'fonnte' && gw.provider !== 'zidnz' && waitMs > 0) {
         await sleepFn(waitMs);
         waitedForTyping = true;
       }
@@ -731,6 +758,7 @@ export class WhatsappAlertService {
       try {
         const res = await provider.sendMessage(target, message, sendOptions);
         attemptLogs.push(`[${gw.label}] ${res.details}`);
+        lastHttpStatus = res.httpStatus;
         if (res.usedNativeTyping) {
           waitedForTyping = true;
         }
@@ -741,8 +769,14 @@ export class WhatsappAlertService {
             success: true,
             details: finalDetails,
             hasAnyToken,
-            usedGateway: gw.id
+            usedGateway: gw.id,
+            httpStatus: res.httpStatus,
+            messageId: res.messageId
           };
+        }
+        if (gw.provider === 'zidnz' && (res.isTimeout || res.httpStatus === 404)) {
+          stoppedOnTimeout = Boolean(res.isTimeout);
+          break;
         }
       } catch (err: unknown) {
         attemptLogs.push(`[${gw.label}] Error: ${getErrorMessage(err)}`);
@@ -755,7 +789,9 @@ export class WhatsappAlertService {
       success: false,
       details: finalDetails,
       hasAnyToken,
-      usedGateway: null
+      usedGateway: null,
+      httpStatus: lastHttpStatus,
+      isTimeout: stoppedOnTimeout || undefined
     };
   }
 
@@ -1034,19 +1070,26 @@ export class WhatsappAlertService {
             ? inGw2.name.trim().slice(0, 60)
             : currentGw2.label;
 
+      const nextGw1Provider =
+        inGw1?.provider !== undefined ? normalizeProviderType(inGw1.provider) : currentGw1.provider;
+      const nextGw2Provider =
+        inGw2?.provider !== undefined ? normalizeProviderType(inGw2.provider) : currentGw2.provider;
+
       nextGateways = {
         gateway1: {
           id: 'gateway1',
           label: label1,
           name: label1,
           enabled: inGw1?.enabled !== undefined ? Boolean(inGw1.enabled) : currentGw1.enabled,
-          provider: inGw1?.provider !== undefined ? normalizeProviderType(inGw1.provider) : currentGw1.provider,
+          provider: nextGw1Provider,
           apiUrl: resolvedGw1Url,
           apiToken: resolvedGw1Token,
           phoneFormat:
-            inGw1?.phoneFormat !== undefined
-              ? normalizeWaPhoneFormat(inGw1.phoneFormat)
-              : normalizeWaPhoneFormat(currentGw1.phoneFormat),
+            nextGw1Provider === 'zidnz'
+              ? '62'
+              : inGw1?.phoneFormat !== undefined
+                ? normalizeWaPhoneFormat(inGw1.phoneFormat)
+                : normalizeWaPhoneFormat(currentGw1.phoneFormat),
           webhookAuthMode:
             inGw1?.webhookAuthMode !== undefined
               ? normalizeWebhookAuthMode(inGw1.webhookAuthMode)
@@ -1061,13 +1104,15 @@ export class WhatsappAlertService {
           label: label2,
           name: label2,
           enabled: inGw2?.enabled !== undefined ? Boolean(inGw2.enabled) : currentGw2.enabled,
-          provider: inGw2?.provider !== undefined ? normalizeProviderType(inGw2.provider) : currentGw2.provider,
+          provider: nextGw2Provider,
           apiUrl: inGw2?.apiUrl && inGw2.apiUrl.trim() ? inGw2.apiUrl.trim() : currentGw2.apiUrl,
           apiToken: inGw2?.apiToken && inGw2.apiToken.trim() ? inGw2.apiToken.trim() : currentGw2.apiToken,
           phoneFormat:
-            inGw2?.phoneFormat !== undefined
-              ? normalizeWaPhoneFormat(inGw2.phoneFormat)
-              : normalizeWaPhoneFormat(currentGw2.phoneFormat),
+            nextGw2Provider === 'zidnz'
+              ? '62'
+              : inGw2?.phoneFormat !== undefined
+                ? normalizeWaPhoneFormat(inGw2.phoneFormat)
+                : normalizeWaPhoneFormat(currentGw2.phoneFormat),
           webhookAuthMode:
             inGw2?.webhookAuthMode !== undefined
               ? normalizeWebhookAuthMode(inGw2.webhookAuthMode)
@@ -1999,6 +2044,136 @@ export class WhatsappAlertService {
         ? `${gw.label} berhasil mengirim pesan uji ke ${targets.length} penerima (simulasi ketik ${typingPlan.wpm} KPM).`
         : `Uji ${gw.label} gagal: ${res.details}`,
       details: res.details
+    };
+  }
+
+  /**
+   * 10c. Ambil daftar grup WhatsApp dari gateway yang mendukung (mis. Zidnz GET /groups).
+   * Tidak mengembalikan URL atau API key gateway ke klien.
+   */
+  static async listGroups(
+    gatewayId: WaGatewayId,
+    customProvider?: WhatsAppProvider
+  ): Promise<ListGroupsResult & { gatewayId: WaGatewayId; message: string }> {
+    const config = await this.getInternalConfig();
+    const gw = config.gateways[gatewayId];
+    if (!gw) {
+      throw new Error(`Gateway "${gatewayId}" tidak ditemukan.`);
+    }
+
+    const provider = customProvider || this.createProviderForGateway(gw);
+    if (!provider.listGroups) {
+      return {
+        success: false,
+        gatewayId,
+        groups: [],
+        details: `Provider ${gw.provider.toUpperCase()} belum mendukung pengambilan daftar grup otomatis.`,
+        message: `Provider ${gw.provider.toUpperCase()} belum mendukung pengambilan daftar grup otomatis.`
+      };
+    }
+
+    const res = await provider.listGroups();
+    return {
+      ...res,
+      gatewayId,
+      message: res.success
+        ? `Berhasil memuat ${res.groups.length} grup dari ${gw.label}.`
+        : res.details
+    };
+  }
+
+  /**
+   * 10d. Kirim gambar/media lewat URL publik via gateway yang mendukung (Zidnz /send_image_url & /send_image_group).
+   */
+  static async sendMediaAlert(params: {
+    target: string;
+    imageUrl: string;
+    message?: string;
+    gatewayId?: WaGatewayId;
+    operator: { id: string; name: string };
+    customProvider?: WhatsAppProvider;
+  }): Promise<{
+    success: boolean;
+    usedGateway: string | null;
+    message: string;
+    details: string;
+    messageId?: string;
+    isTimeout?: boolean;
+    httpStatus?: number;
+  }> {
+    const targets = this.deduplicateRecipients(params.target);
+    if (targets.length === 0) {
+      throw new Error('Nomor tujuan atau ID grup WhatsApp wajib diisi.');
+    }
+
+    const cleanImageUrl = String(params.imageUrl || '').trim();
+    const urlCheck = validateExternalWebhookUrl(cleanImageUrl);
+    if (!urlCheck.valid) {
+      throw new Error(`URL gambar tidak valid atau diblokir: ${urlCheck.reason || 'harus berupa URL publik https/http.'}`);
+    }
+
+    const caption = typeof params.message === 'string' ? params.message.trim().slice(0, 2000) : undefined;
+    const config = await this.getInternalConfig();
+
+    let selectedGw: WaGatewayConfig | undefined;
+    if (params.customProvider) {
+      selectedGw = config.gateways.gateway1;
+    } else if (params.gatewayId) {
+      const candidate = config.gateways[params.gatewayId];
+      if (!candidate) {
+        throw new Error(`Gateway "${params.gatewayId}" tidak ditemukan.`);
+      }
+      if (!candidate.enabled) {
+        throw new Error(`${candidate.label} sedang nonaktif.`);
+      }
+      selectedGw = candidate;
+    } else {
+      selectedGw = [config.gateways.gateway1, config.gateways.gateway2].find(
+        (g) => g.enabled && g.provider === 'zidnz'
+      );
+      if (!selectedGw) {
+        throw new Error('Tidak ada gateway Zidnz aktif untuk mengirim gambar/media melalui URL.');
+      }
+    }
+
+    const provider = params.customProvider || this.createProviderForGateway(selectedGw);
+    if (!provider.sendImageUrl) {
+      throw new Error(`Provider ${selectedGw.provider.toUpperCase()} belum mendukung pengiriman gambar/media melalui URL.`);
+    }
+
+    const targetStr = targets.join(',');
+    const res = await provider.sendImageUrl(targetStr, cleanImageUrl, { caption });
+    const usedGateway = params.customProvider ? 'custom' : selectedGw.id;
+
+    if (res.success) {
+      this.recordGatewayHealth(true, res.details);
+    }
+
+    await this.recordExternalDeliveryLog({
+      trigger_type: 'MANUAL_MEDIA',
+      recipients: targetStr,
+      message_snippet: caption ? `[MEDIA] ${caption.slice(0, 140)}` : '[MEDIA] Lampiran gambar via URL',
+      summary_counts: JSON.stringify({
+        usedGateway,
+        provider: params.customProvider ? 'custom' : selectedGw.provider,
+        messageId: res.messageId,
+        isTimeout: res.isTimeout
+      }),
+      fonnte_status: res.success ? 'SUCCESS' : (selectedGw.apiToken ? 'FAILED' : 'SIMULATED'),
+      fonnte_response: `[${params.customProvider ? 'custom' : selectedGw.label}] ${res.details}`,
+      operator_id: params.operator.id
+    });
+
+    return {
+      success: res.success,
+      usedGateway: res.success ? usedGateway : null,
+      message: res.success
+        ? `Media WhatsApp berhasil dikirim ke ${targets.length} penerima.`
+        : `Pengiriman media WhatsApp gagal: ${res.details}`,
+      details: res.details,
+      messageId: res.messageId,
+      isTimeout: res.isTimeout,
+      httpStatus: res.httpStatus
     };
   }
 

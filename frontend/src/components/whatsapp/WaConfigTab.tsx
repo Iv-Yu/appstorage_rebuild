@@ -2,14 +2,16 @@
  * WhatsApp Config, 4-Slot Recipients & Developer-Only Dual Gateways Tab
  */
 
-import React from 'react';
-import { Clock, X, Send, BellRing, ServerCog } from 'lucide-react';
+import React, { useState } from 'react';
+import { Clock, X, Send, BellRing, ServerCog, Users, Copy } from 'lucide-react';
 import {
   MAX_WA_RECIPIENT_SLOTS,
   normalizeWaRecipientSlots,
   WaGatewayConfig,
+  WaGroupItem,
   WaRecipientSlot,
-  WhatsAppConfigData
+  WhatsAppConfigData,
+  whatsappService
 } from '../../services/whatsappService';
 import { useToast } from '../../context/ToastContext';
 import { Button, IconButton } from '../common/Button';
@@ -74,6 +76,8 @@ export const WaConfigTab: React.FC<WaConfigTabProps> = ({
   onDispatchAlert
 }) => {
   const { showToast } = useToast();
+  const [loadingGroupsGw, setLoadingGroupsGw] = useState<'gateway1' | 'gateway2' | null>(null);
+  const [groupsByGw, setGroupsByGw] = useState<Partial<Record<'gateway1' | 'gateway2', WaGroupItem[]>>>({});
 
   const slots = normalizeWaRecipientSlots(config.recipientSlots, config.recipients);
   const activeSlotCount = slots.filter((s) => s.enabled && s.number.trim().length > 0).length;
@@ -138,6 +142,30 @@ export const WaConfigTab: React.FC<WaConfigTabProps> = ({
       idx === index ? { ...s, label: '', number: '', enabled: false } : s
     );
     commitSlots(updated);
+  };
+
+  const handleLoadGroups = async (gwId: 'gateway1' | 'gateway2') => {
+    setLoadingGroupsGw(gwId);
+    try {
+      const res = await whatsappService.getGroups(gwId);
+      if (res.success) {
+        setGroupsByGw((prev) => ({ ...prev, [gwId]: res.groups }));
+        showToast(res.message, 'success');
+      } else {
+        showToast(res.message, 'error');
+      }
+    } finally {
+      setLoadingGroupsGw(null);
+    }
+  };
+
+  const handleCopyGroupId = async (groupId: string) => {
+    try {
+      await navigator.clipboard.writeText(groupId);
+      showToast(`ID grup "${groupId}" disalin.`, 'success');
+    } catch {
+      showToast('Gagal menyalin ID grup ke clipboard.', 'warning');
+    }
   };
 
   return (
@@ -474,14 +502,17 @@ export const WaConfigTab: React.FC<WaConfigTabProps> = ({
                       <Select
                         size="sm"
                         value={gw.provider}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const nextProvider = e.target.value as 'fonnte' | 'wablas' | 'webhook' | 'zidnz';
                           handleGatewayPatch(gwId, {
-                            provider: e.target.value as 'fonnte' | 'wablas' | 'webhook'
-                          })
-                        }
+                            provider: nextProvider,
+                            ...(nextProvider === 'zidnz' ? { phoneFormat: '62' } : {})
+                          });
+                        }}
                       >
                         <option value="fonnte">Fonnte</option>
                         <option value="wablas">Wablas</option>
+                        <option value="zidnz">Zidnz WhatsApp Gateway</option>
                         <option value="webhook">Webhook JSON</option>
                       </Select>
                     </div>
@@ -489,7 +520,7 @@ export const WaConfigTab: React.FC<WaConfigTabProps> = ({
 
                   <div>
                     <label className="block font-semibold text-fg-label mb-1">
-                      Endpoint URL Gateway {idx + 1}
+                      {gw.provider === 'zidnz' ? `Base URL API Zidnz Gateway ${idx + 1}` : `Endpoint URL Gateway ${idx + 1}`}
                     </label>
                     <Input
                       size="sm"
@@ -498,33 +529,46 @@ export const WaConfigTab: React.FC<WaConfigTabProps> = ({
                       value={gw.apiUrl}
                       onChange={(e) => handleGatewayPatch(gwId, { apiUrl: e.target.value })}
                       placeholder={
-                        gw.provider === 'webhook'
-                          ? 'https://wa-gateway.domain-anda.com/send'
-                          : gw.provider === 'wablas'
-                            ? 'https://domain.wablas.com/api/send-message'
-                            : 'https://api.fonnte.com/send'
+                        gw.provider === 'zidnz'
+                          ? 'https://wa.domainanda.com/v1'
+                          : gw.provider === 'webhook'
+                            ? 'https://wa-gateway.domain-anda.com/send'
+                            : gw.provider === 'wablas'
+                              ? 'https://domain.wablas.com/api/send-message'
+                              : 'https://api.fonnte.com/send'
                       }
                     />
                   </div>
 
-                  <div>
-                    <label className="block font-semibold text-fg-label mb-1">
-                      Format Nomor Tujuan
-                    </label>
-                    <Select
-                      size="sm"
-                      value={gw.phoneFormat || '08'}
-                      onChange={(e) =>
-                        handleGatewayPatch(gwId, {
-                          phoneFormat: e.target.value as '08' | '62' | '+62'
-                        })
-                      }
-                    >
-                      <option value="08">08xxxxxxxx (Lokal Indonesia)</option>
-                      <option value="62">62xxxxxxxx (Tanpa tanda +)</option>
-                      <option value="+62">+62xxxxxxxx (Internasional dengan +)</option>
-                    </Select>
-                  </div>
+                  {gw.provider === 'zidnz' ? (
+                    <div className="rounded-[0.65rem] border border-line-subtle bg-inset p-2.5 text-xs text-fg-muted space-y-1">
+                      <div className="font-semibold text-fg-label">
+                        Format nomor otomatis: <span className="font-mono">628xxxxxxxxxx</span>
+                      </div>
+                      <div>
+                        Awalan <span className="font-mono">0</span> diubah otomatis ke <span className="font-mono">62</span>; ID grup <span className="font-mono">@g.us</span> dikirim apa adanya.
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="block font-semibold text-fg-label mb-1">
+                        Format Nomor Tujuan
+                      </label>
+                      <Select
+                        size="sm"
+                        value={gw.phoneFormat || '08'}
+                        onChange={(e) =>
+                          handleGatewayPatch(gwId, {
+                            phoneFormat: e.target.value as '08' | '62' | '+62'
+                          })
+                        }
+                      >
+                        <option value="08">08xxxxxxxx (Lokal Indonesia)</option>
+                        <option value="62">62xxxxxxxx (Tanpa tanda +)</option>
+                        <option value="+62">+62xxxxxxxx (Internasional dengan +)</option>
+                      </Select>
+                    </div>
+                  )}
 
                   {gw.provider === 'webhook' && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -580,6 +624,53 @@ export const WaConfigTab: React.FC<WaConfigTabProps> = ({
                     </div>
                   )}
 
+                  {gw.provider === 'zidnz' && (
+                    <div className="rounded-[0.65rem] border border-line-subtle bg-inset p-2.5 text-xs text-fg-muted space-y-1.5">
+                      <div className="font-semibold text-fg-label">
+                        Endpoint Zidnz API (<span className="font-mono">x-api-key</span>)
+                      </div>
+                      <div className="font-mono break-words">
+                        /send_message · /send_message_group · /send_image_url · /send_image_group · GET /groups
+                      </div>
+                      <div>
+                        Timeout minimal 60 detik (typing &amp; antrean dijalankan gateway). Pengiriman tidak diulang otomatis saat timeout atau nomor tidak terdaftar (404).
+                      </div>
+                      {groupsByGw[gwId] && (
+                        <div className="pt-2 mt-1 border-t border-line-subtle space-y-1.5">
+                          <div className="font-semibold text-fg-label">
+                            Daftar Grup ({groupsByGw[gwId]?.length || 0})
+                          </div>
+                          {(groupsByGw[gwId]?.length || 0) === 0 ? (
+                            <div>Belum ada grup ditemukan dari gateway ini.</div>
+                          ) : (
+                            <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
+                              {groupsByGw[gwId]?.map((grp) => (
+                                <div
+                                  key={grp.id}
+                                  className="flex items-center justify-between gap-2 rounded-[0.5rem] border border-line-subtle bg-control px-2 py-1"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="text-fg font-semibold truncate">{grp.name}</div>
+                                    <div className="font-mono text-fg-muted truncate">{grp.id}</div>
+                                  </div>
+                                  <IconButton
+                                    variant="ghost"
+                                    size="xs"
+                                    onClick={() => handleCopyGroupId(grp.id)}
+                                    title={`Salin ID ${grp.id}`}
+                                    aria-label={`Salin ID grup ${grp.name}`}
+                                  >
+                                    <Copy className="w-3.5 h-3.5" />
+                                  </IconButton>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {gw.provider === 'webhook' && (
                     <div className="rounded-[0.65rem] border border-line-subtle bg-inset p-2.5 text-xs text-fg-muted space-y-1">
                       <div className="font-semibold text-fg-label">
@@ -595,19 +686,34 @@ export const WaConfigTab: React.FC<WaConfigTabProps> = ({
                     </div>
                   )}
 
-                  {onTestGateway && (
-                    <div className="pt-1 flex justify-end">
-                      <Button
-                        variant="secondary"
-                        size="xs"
-                        onClick={() => onTestGateway(gwId)}
-                        disabled={!gw.enabled}
-                        loading={isTestingThis}
-                        leftIcon={<Send className="w-3 h-3" />}
-                        className="py-1.5"
-                      >
-                        <span>{isTestingThis ? 'Menguji...' : `Uji Gateway ${idx + 1}`}</span>
-                      </Button>
+                  {(onTestGateway || gw.provider === 'zidnz') && (
+                    <div className="pt-1 flex flex-wrap justify-end gap-2">
+                      {gw.provider === 'zidnz' && (
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          onClick={() => handleLoadGroups(gwId)}
+                          disabled={!gw.enabled}
+                          loading={loadingGroupsGw === gwId}
+                          leftIcon={<Users className="w-3 h-3" />}
+                          className="py-1.5"
+                        >
+                          <span>{loadingGroupsGw === gwId ? 'Memuat...' : 'Ambil Daftar Grup'}</span>
+                        </Button>
+                      )}
+                      {onTestGateway && (
+                        <Button
+                          variant="secondary"
+                          size="xs"
+                          onClick={() => onTestGateway(gwId)}
+                          disabled={!gw.enabled}
+                          loading={isTestingThis}
+                          leftIcon={<Send className="w-3 h-3" />}
+                          className="py-1.5"
+                        >
+                          <span>{isTestingThis ? 'Menguji...' : `Uji Gateway ${idx + 1}`}</span>
+                        </Button>
+                      )}
                     </div>
                   )}
                 </div>

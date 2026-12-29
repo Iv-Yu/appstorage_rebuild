@@ -4,6 +4,18 @@
 
 Semua perubahan penting dan riwayat rilis proyek **FieldOps IT** dicatat secara kronologis dalam file ini.
 
+## ✨ [Belum Dirilis] — Integrasi Zidnz WhatsApp Gateway - 2026-12-28
+### Ditambahkan & Diubah
+- **Dukungan Provider `zidnz`** (`backend/src/integrations/whatsapp/provider.ts`, `fonnte.ts`, `backend/src/services/whatsappAlertService.ts`):
+  - Header autentikasi `x-api-key`, normalisasi Base URL, format nomor otomatis `628xxxxxxxxxx` (`0` → `62`), serta timeout minimal **60 detik**.
+  - Pemisahan otomatis pengiriman teks & media per tujuan: nomor HP ke `/send_message` / `/send_image_url` (`phone_no`) dan grup `@g.us` ke `/send_message_group` / `/send_image_group` (`group_id`).
+  - Pemetaan status respons & galat Zidnz (`200` + `message_id`, `400`, `401`, `404`, `429`, `503`, `500`), tanpa pengulangan/failover otomatis saat timeout atau HTTP `404` (nomor tidak terdaftar).
+  - Menambahkan pembacaan `WHATSAPP_GATEWAY_TYPE` dan `WHATSAPP_GATEWAY2_TYPE` dari environment server (`.env.example`), serta melewati jeda ketik ganda karena typing simulation dijalankan di sisi gateway.
+- **Endpoint & UI Pengelolaan Grup / Media**:
+  - `GET /api/whatsapp/groups?gatewayId=gateway1|gateway2` (khusus Developer) untuk mengambil daftar grup dari gateway Zidnz tanpa membocorkan kredensial ke klien.
+  - `POST /api/whatsapp/send-media` (terlindungi fitur `wa_alert_recipients`) untuk mengirim gambar melalui URL publik yang tervalidasi dan dicatat di `wa_delivery_logs`.
+  - Opsi **Zidnz WhatsApp Gateway**, petunjuk endpoint & format nomor `62`, serta tombol **Ambil Daftar Grup** dengan salin `group_id` di `WaConfigTab.tsx`.
+
 ## ♻️ [Belum Dirilis] — Refaktor Tahap 5.5: Pemecahan `ticketIntegration.ts` & `CatalogV2Manager.tsx` - 2026-12-28
 ### Diubah
 - **Pemecahan `backend/src/routes/ticketIntegration.ts` (2.939 → 974 baris)** ke `backend/src/routes/ticketIntegration/`:

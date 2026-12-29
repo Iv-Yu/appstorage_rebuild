@@ -62,7 +62,7 @@ export interface WaGatewayConfig {
   id: 'gateway1' | 'gateway2';
   name: string;
   label?: string;
-  provider: 'fonnte' | 'wablas' | 'webhook';
+  provider: 'fonnte' | 'wablas' | 'webhook' | 'zidnz';
   enabled: boolean;
   apiUrl: string;
   apiToken: string;
@@ -70,6 +70,12 @@ export interface WaGatewayConfig {
   phoneFormat?: WaPhoneFormat;
   webhookAuthMode?: WaWebhookAuthMode;
   webhookHeaderName?: string;
+}
+
+export interface WaGroupItem {
+  id: string;
+  name: string;
+  participantsCount?: number;
 }
 
 export interface WhatsAppConfigData {
@@ -280,6 +286,34 @@ export class WhatsAppService {
     } catch (err: unknown) {
       return {
         success: false,
+        message: `Gagal menghubungi server backend: ${getErrorMessage(err, 'Unknown error')}`,
+      };
+    }
+  }
+
+  /**
+   * Developer-only: fetch WhatsApp groups from a supported gateway (e.g. Zidnz GET /groups)
+   */
+  async getGroups(gatewayId: 'gateway1' | 'gateway2'): Promise<{
+    success: boolean;
+    groups: WaGroupItem[];
+    message: string;
+  }> {
+    try {
+      const { ok, status, data } = await requestJson<{
+        success?: boolean;
+        groups?: WaGroupItem[];
+        message?: string;
+      }>(`/api/whatsapp/groups?gatewayId=${encodeURIComponent(gatewayId)}`);
+      return {
+        success: ok && data.success !== false,
+        groups: Array.isArray(data.groups) ? data.groups : [],
+        message: data.message || (ok ? 'Daftar grup berhasil dimuat.' : `Gagal HTTP ${status}`),
+      };
+    } catch (err: unknown) {
+      return {
+        success: false,
+        groups: [],
         message: `Gagal menghubungi server backend: ${getErrorMessage(err, 'Unknown error')}`,
       };
     }
