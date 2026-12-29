@@ -7,9 +7,9 @@ services:
     container_name: fieldops_postgres
     restart: always
     environment:
-      POSTGRES_DB: ${DB_NAME:-fieldops_inventory}
-      POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?ERR: DB_PASSWORD wajib diisi di file .env!}
+      POSTGRES_DB: "${DB_NAME:-fieldops_inventory}"
+      POSTGRES_USER: "${DB_USER:-postgres}"
+      POSTGRES_PASSWORD: "${DB_PASSWORD:?ERR: DB_PASSWORD wajib diisi di file .env!}"
       TZ: UTC
       PGTZ: UTC
     volumes:
@@ -33,10 +33,10 @@ services:
     container_name: fieldops_mariadb
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-}
-      MYSQL_DATABASE: ${DB_NAME:-fieldops_inventory}
-      MYSQL_USER: ${DB_USER:-fieldops_user}
-      MYSQL_PASSWORD: ${DB_PASSWORD:?ERR: DB_PASSWORD wajib diisi di file .env!}
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:-}"
+      MYSQL_DATABASE: "${DB_NAME:-fieldops_inventory}"
+      MYSQL_USER: "${DB_USER:-fieldops_user}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:?ERR: DB_PASSWORD wajib diisi di file .env!}"
     volumes:
       - mariadb_data:/var/lib/mysql
       - ./backend/src/db/migrations:/docker-entrypoint-initdb.d:ro
@@ -74,8 +74,8 @@ services:
       DB_PORT: ${DB_PORT:-5432}
       DB_NAME: ${DB_NAME:-fieldops_inventory}
       DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:?ERR: DB_PASSWORD wajib diisi di file .env!}
-      APP_SECRET_KEY: ${APP_SECRET_KEY:?ERR: APP_SECRET_KEY wajib diisi di file .env!}
+      DB_PASSWORD: "${DB_PASSWORD:?ERR: DB_PASSWORD wajib diisi di file .env!}"
+      APP_SECRET_KEY: "${APP_SECRET_KEY:?ERR: APP_SECRET_KEY wajib diisi di file .env!}"
       DEMO_MODE: ${DEMO_MODE:-false}
       LOG_DEBUG: ${LOG_DEBUG:-false}
       CLOUDFLARE_PUBLIC_URL: ${CLOUDFLARE_PUBLIC_URL:-}
