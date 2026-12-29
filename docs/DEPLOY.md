@@ -2,7 +2,7 @@
 
 **Aplikasi**: FieldOps IT Inventory (Rilis Versi 1.5.0)  
 **Infrastruktur**: Docker Container (Ubuntu Server / Windows Docker Desktop) / Native Node.js  
-**Database**: MariaDB 11.4 LTS (Container Terisolasi / Standalone)  
+**Database**: PostgreSQL 16 Alpine *(default Docker)* / MariaDB 11.4 LTS *(profil opsional)*  
 **Akses Jarak Jauh**: Cloudflare Tunnel (HTTPS Tanpa Buka Port Router)
 
 ---
@@ -46,7 +46,7 @@ Salin file templat `.env.example` menjadi `.env`:
   notepad .env
   ```
 
-Isi variabel lingkungan berikut pada file `.env` sesuai `.env.example`:
+Isi variabel lingkungan berikut pada file `.env` sesuai `.env.example` (default: **PostgreSQL** + **Cloudflare Tunnel**):
 ```ini
 PORT=3000
 NODE_ENV=production
@@ -54,34 +54,48 @@ NODE_ENV=production
 # Kunci Rahasia Internal (Buat string acak dan panjang)
 APP_SECRET_KEY=kunci_rahasia_internal_super_panjang_dan_acak_2026
 
-# Password Database MariaDB (Wajib Diisi & Rahasia)
-DB_HOST=mariadb
-DB_PORT=3306
+# Pilih profil database Docker Compose: postgres (default) atau mariadb (opsional)
+COMPOSE_PROFILES=postgres
+
+# Konfigurasi Database PostgreSQL (Default)
+DB_CLIENT=postgres
+DB_HOST=postgres
+DB_PORT=5432
 DB_NAME=fieldops_inventory
-DB_USER=fieldops_user
+DB_USER=postgres
 DB_PASSWORD=buat_password_database_user_rahasia_disini
-DB_ROOT_PASSWORD=buat_password_root_mariadb_rahasia_disini
+# Hanya wajib diisi bila memakai profil MariaDB
+DB_ROOT_PASSWORD=
+
+# Proxy Tepercaya (1 = 1 hop proxy cloudflared agar cookie Secure & rate limit IP asli berfungsi)
+TRUST_PROXY=1
 
 # Konfigurasi Frontend (Opsional, kosongkan untuk same-origin)
 VITE_API_BASE_URL=
 VITE_APP_TITLE=FieldOps IT Inventory
 
-# Konfigurasi WhatsApp Gateway (Fonnte)
+# Konfigurasi WhatsApp Gateway (Fonnte / Zidnz / Wablas / Webhook)
+WHATSAPP_GATEWAY_TYPE=fonnte
 WHATSAPP_API_TOKEN=token_fonnte_resmi_anda_disini
 WHATSAPP_API_URL=https://api.fonnte.com/send
 WHATSAPP_TARGET_PHONES=081299998888,081377776666
-WHATSAPP_AUTO_ALERT=true
+WHATSAPP_AUTO_ALERT=false
 
-# Token Cloudflare Tunnel (Akses HTTPS Jarak Jauh Atasan)
+# Token Cloudflare Tunnel (Wajib bila layanan cloudflared dipakai untuk akses HTTPS)
 CLOUDFLARE_TUNNEL_TOKEN=
+CLOUDFLARE_PUBLIC_URL=
 
 # Mode Data Demo Terisolasi (true = tampilkan contoh data is_demo=1; false = sembunyikan)
-DEMO_MODE=true
+DEMO_MODE=false
 ```
 
+> **Catatan profil MariaDB (opsional):** Untuk memakai MariaDB alih-alih PostgreSQL, ubah pada `.env`: `COMPOSE_PROFILES=mariadb`, `DB_CLIENT=mariadb`, `DB_HOST=mariadb`, `DB_PORT=3306`, `DB_USER=fieldops_user`, serta isi `DB_ROOT_PASSWORD`. Data PostgreSQL dan MariaDB tersimpan di volume terpisah (`postgres_data` dan `mariadb_data`).
+
+> **Catatan keamanan port:** Untuk akses LAN kantor gunakan `"3000:3000"` (default). Bila aplikasi **hanya** diakses melalui Cloudflare Tunnel, disarankan mengubah pemetaan port `backend` di `docker-compose.yml` menjadi `"127.0.0.1:3000:3000"` agar klien eksternal tidak dapat melewati proxy dan memalsukan header asal.
+
 ### Langkah 3: Build & Jalankan Kontainer Docker
-Jalankan perintah berikut untuk membangun image, mengaktifkan kontainer, dan memicu migrasi database otomatis (`01` s/d `25`, termasuk `25_password_reset_otp.sql`):
-*(Catatan: Database produksi tidak lagi membawa file `auth_seed.json` di repositori. Buat akun admin pertama melalui `npm run setup:admin`. Pada `NODE_ENV=production`, server otomatis berhenti jika koneksi MariaDB/PostgreSQL gagal. Untuk menampilkan contoh data demo, gunakan panel `Settings → System Check` / Mode Demo atau jalankan `npm run demo:seed`.)*
+Jalankan perintah berikut untuk membangun image, mengaktifkan kontainer (`postgres`, `backend`, `cloudflared`), dan memicu migrasi database otomatis (`01` s/d `26`, termasuk `25_password_reset_otp.sql` dan `26_drop_legacy_sessions_table.sql`):
+*(Catatan: Pada PostgreSQL, migrasi SQL tidak dipasang ke `/docker-entrypoint-initdb.d`; seluruh migrasi diterjemahkan dan dijalankan otomatis oleh backend saat startup dalam zona waktu UTC. Buat akun admin pertama melalui `npm run setup:admin`. Pada `NODE_ENV=production`, server otomatis berhenti jika koneksi PostgreSQL/MariaDB gagal.)*
 ```bash
 docker compose up -d --build
 ```
@@ -174,8 +188,8 @@ Jika terjadi galat atau server baru dipasang, pulihkan data melalui:
 ## 🛠️ 5. Penanganan Masalah (Troubleshooting)
 
 ### 1. Kontainer Tidak Jalan / Error saat `docker compose up`
-- **Penyebab**: Variabel `.env` belum diisi.
-- **Solusi**: Pastikan file `.env` sudah dibuat dari `.env.example` dan variabel `DB_PASSWORD`, `DB_ROOT_PASSWORD`, serta `APP_SECRET_KEY` sudah terisi, lalu jalankan `npm run setup:check`.
+- **Penyebab**: Variabel `.env` wajib belum diisi, atau `COMPOSE_PROFILES` kosong sehingga tidak ada layanan database yang aktif.
+- **Solusi**: Pastikan file `.env` sudah dibuat dari `.env.example`, lalu isi minimal `COMPOSE_PROFILES=postgres`, `DB_PASSWORD`, dan `APP_SECRET_KEY` (ditambah `DB_ROOT_PASSWORD` bila memakai profil `mariadb`). Jika `cloudflared` melakukan *restart loop*, pastikan `CLOUDFLARE_TUNNEL_TOKEN` sudah diisi token tunnel yang valid dari dashboard Cloudflare.
 
 ### 2. Cara Melihat Log Server Realtime
 Gunakan perintah berikut untuk mendiagnosis error:
@@ -186,8 +200,14 @@ docker compose logs -f
 # Lihat log khusus backend saja
 docker compose logs -f backend
 
-# Lihat log khusus MariaDB saja
+# Lihat log khusus PostgreSQL (profil default)
+docker compose logs -f postgres
+
+# Lihat log khusus MariaDB (bila memakai profil mariadb)
 docker compose logs -f mariadb
+
+# Lihat log khusus Cloudflare Tunnel
+docker compose logs -f cloudflared
 ```
 
 ### 3. Lupa Password Admin
@@ -326,7 +346,7 @@ Jika PC atau server kantor **tidak dapat menjalankan Docker** (karena keterbatas
 
 | Prefix Route | Endpoint Terverifikasi | Keterangan |
 | :--- | :--- | :--- |
-| `/api/health` | `GET /` | Status kesehatan server, versi `1.5.0`, `buildId` & `builtAt` sinkronisasi anti-cache production (`no-store`), & status UTC MariaDB |
+| `/api/health` | `GET /` | Status kesehatan server, versi `1.5.0`, `buildId` & `builtAt` sinkronisasi anti-cache production (`no-store`), serta driver & status UTC database aktif (`PostgreSQL` / `MariaDB`) |
 | `/api/setup` | `GET /status`, `POST /check`, `POST /database`, `POST /tunnel`, `POST /whatsapp`, `POST /test-login`, `GET /demo-mode`, `POST /demo-mode` | Diagnostik koneksi sistem (`.env`, DB, Admin, WA, Cloudflare Tunnel), tes login 6 tahap, simpan konfigurasi ke `.env`, reload pool DB, toggle isolasi `DEMO_MODE` (`DemoDataService`), & katalog CLI (`developer` melalui `requireFeature`) |
 | `/api/auth` | `POST /login`, `/register` *(403 Closed)*, `/refresh`, `/logout`, **`/reset-password/request`** *(200 antrean + `trackingId` / 503 gangguan gateway)*, **`GET /reset-password/status/:trackingId`** *(polling netral anti-enumerasi)*, **`/reset-password`** *(OTP WA 6 digit)*, `/confirm-token`; `GET /me`, `/actors`, `/user-logs` *(Admin/Developer `users_manage`)*; `GET/POST/DELETE /users`, `PUT /users/:id/features` *(Developer)*, **`PATCH /users/:id/phone`** *(Admin/Developer `users_manage`)*, `POST /users/:id/(approve\|reject\|status\|reset-password\|revoke-sessions)` | Autentikasi cookie HTTP-only adaptif (iframe HTTPS: `SameSite=None; Partitioned` via `X-FieldOps-Embed: 1`; tab langsung HTTPS: `SameSite=Lax`; Access 15m / Idle 6j / Absolut 12j / maks 2 perangkat), registrasi publik ditutup (`403`), pembuatan akun wajib nomor WA, reset sandi OTP WA 6 digit per akun (5 mnt, 5 salah, 60 dtk, 3/jam, 7/24 jam, 3 ganti/24 jam, cek kesiapan gateway netral `503`, audit seluruh percobaan OTP & polling status netral), log terpisah, konfirmasi Tier 2/3, & tempat sampah 14 hari |
 | `/api/catalog` | `GET /jenis`, `/jenis/:id`, `POST/PUT/DELETE /jenis/:id` *(opsi `mode: move_products\|cascade`)*, `DELETE /jenis/bulk`; `GET /jenis/:id/attributes`, `POST/PUT/DELETE /attributes/:id`, `DELETE /attributes/bulk`, `POST /attributes/:id/options`; `GET /tipe-stok-suggestions`; `GET /products` *(dengan `stok_total`, `stok_baru_normal`, `stok_rusak`)*, `GET /products/:id`, `POST/PUT/DELETE /products`, `PUT /products/:id/id-rule` *(aturan ID, `mode_stok`, `roll_length_default`, rename)*, `POST /products/move`, `DELETE /products/bulk`; `GET /labels` | Manajemen penuh **Model Produk-Only** (tanpa Tipe Varian), ringkasan 3 kondisi, aturan ID (`id_dikunci`), pemindahan produk antar kategori, mode stok `per_id`/`jumlah`/`roll_meter`, hapus tunggal/massal terproteksi Kategori & Produk, serta data cetak label A4 |

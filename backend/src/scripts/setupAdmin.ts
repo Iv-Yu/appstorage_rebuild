@@ -24,12 +24,18 @@ async function main() {
 
   const dbInit = await initDatabase();
   const dbStatus = getDbRuntimeStatus();
+  const dbLabel =
+    dbStatus.activeDriver === 'postgres'
+      ? 'PostgreSQL'
+      : dbStatus.activeDriver === 'mariadb'
+      ? 'MariaDB'
+      : 'Memori Lokal';
 
   if (!dbInit.isMariaDb) {
-    console.warn('⚠️  PERINGATAN: MariaDB belum terhubung! Akun akan tersimpan ke mode memori lokal sementara.');
-    console.warn('    Jika Anda ingin menyimpan ke MariaDB, jalankan "npm run setup:db" terlebih dahulu.\n');
+    console.warn('⚠️  PERINGATAN: Database SQL (PostgreSQL/MariaDB) belum terhubung! Akun akan tersimpan ke mode memori lokal sementara.');
+    console.warn('    Jika Anda ingin menyimpan ke PostgreSQL/MariaDB, jalankan "npm run setup:db" terlebih dahulu.\n');
   } else {
-    console.log(`🗄️  Target Database: MariaDB (${dbStatus.host}:${dbStatus.port}/${dbStatus.database})\n`);
+    console.log(`🗄️  Target Database: ${dbLabel} (${dbStatus.host}:${dbStatus.port}/${dbStatus.database})\n`);
   }
 
   const rawUsername = typeof flags.username === 'string'
@@ -110,7 +116,7 @@ async function main() {
   const verified = AuthService.verifyPassword(password, salt, hash);
 
   console.log('\n✅ Akun Server-Side Berhasil Dibuat!');
-  console.log(`   Target DB       : ${dbInit.isMariaDb ? `MariaDB (${dbStatus.database})` : 'Memori Lokal'}`);
+  console.log(`   Target DB       : ${dbInit.isMariaDb ? `${dbLabel} (${dbStatus.database})` : 'Memori Lokal'}`);
   console.log(`   User ID         : ${userId}`);
   console.log(`   Username        : ${username}`);
   console.log(`   Email           : ${email}`);

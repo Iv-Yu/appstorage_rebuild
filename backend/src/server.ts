@@ -8,7 +8,7 @@ process.env.TZ = 'UTC';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import { PROJECT_ROOT_DIR, initDatabase, loadLayeredEnv } from './db/database';
+import { PROJECT_ROOT_DIR, getDbRuntimeStatus, initDatabase, loadLayeredEnv } from './db/database';
 import { authenticate, verifyCookieOrigin } from './middleware/authMiddleware';
 import { applySecurityHeaders } from './middleware/securityHeaders';
 import { apiErrorLogger, apiNotFoundLogger, attachRequestContext } from './middleware/requestLogger';
@@ -89,6 +89,13 @@ async function startServer() {
   // Health check endpoint (tanpa cache agar klien selalu mendapat buildId terbaru)
   app.get('/api/health', (_req, res) => {
     const buildMeta = readBuildMeta();
+    const dbStatus = getDbRuntimeStatus();
+    const databaseLabel =
+      dbStatus.activeDriver === 'postgres'
+        ? 'PostgreSQL (Single Canonical Model, UTC)'
+        : dbStatus.activeDriver === 'mariadb'
+        ? 'MariaDB 11.x (Single Canonical Model, UTC)'
+        : 'Memory Adapter (Development Fallback, UTC)';
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
@@ -98,7 +105,8 @@ async function startServer() {
       version: '1.5.0',
       buildId: buildMeta.buildId,
       builtAt: buildMeta.builtAt || null,
-      database: 'MariaDB 11.x (Single Canonical Model, UTC)',
+      database: databaseLabel,
+      databaseDriver: dbStatus.activeDriver,
       tunnel: 'Cloudflare Tunnel Ready',
       timestamp: new Date().toISOString()
     });

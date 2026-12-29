@@ -4,6 +4,13 @@
 
 Semua perubahan penting dan riwayat rilis proyek **FieldOps IT** dicatat secara kronologis dalam file ini.
 
+## 🐳 [Belum Dirilis] — Konfigurasi Docker Compose Dual-Profile (PostgreSQL Default) - 2026-12-28
+### Diubah & Ditambah
+- **`docker-compose.yml` dual-profile**: Layanan **PostgreSQL 16 Alpine** (`profiles: ["postgres"]`, default `COMPOSE_PROFILES=postgres`, UTC) dan **MariaDB 11.4 LTS** (`profiles: ["mariadb"]`, opsional) dengan `depends_on` kondisional (`required: false`), `cloudflared` aktif otomatis setelah `backend` sehat, `TRUST_PROXY=1`, serta penerusan seluruh variabel lingkungan (`DB_CLIENT`, `DEMO_MODE`, `LOG_DEBUG`, `CLOUDFLARE_PUBLIC_URL`, dan konfigurasi WhatsApp dual-gateway). Port database tetap diikat ke `127.0.0.1` dan `DB_ROOT_PASSWORD` tidak lagi memblokir startup PostgreSQL.
+- **`Dockerfile` & `.env.example`**: Tahap build frontend menjalankan `npm run build` (`verify:dist`), direktori `/app/backups` disiapkan otomatis, ditambahkan `HEALTHCHECK` ke `http://127.0.0.1:3000/api/health`, dan placeholder `COMPOSE_PROFILES=` ditambahkan di `.env.example`.
+- **Label database dinamis**: `GET /api/health` (`backend/src/server.ts`) dan `setupAdmin.ts` kini menampilkan driver aktif (`PostgreSQL` / `MariaDB`) secara akurat.
+- **Dokumentasi**: `docs/DEPLOY.md` diperbarui untuk alur Docker PostgreSQL kosong + `setup:admin`, perpindahan ke profil MariaDB, penanganan `cloudflared`, dan opsi pembatasan port host `127.0.0.1:3000:3000`.
+
 ## ✨ [Belum Dirilis] — Integrasi Zidnz WhatsApp Gateway - 2026-12-28
 ### Ditambahkan & Diubah
 - **Dukungan Provider `zidnz`** (`backend/src/integrations/whatsapp/provider.ts`, `fonnte.ts`, `backend/src/services/whatsappAlertService.ts`):
