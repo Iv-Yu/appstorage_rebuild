@@ -284,6 +284,19 @@ export async function reloadDatabasePool(
   return initDatabase();
 }
 
+export async function closeDatabase(): Promise<void> {
+  if (pool) {
+    const oldPool = pool;
+    pool = null;
+    await oldPool.end().catch(() => {});
+  }
+  if (pgPool) {
+    const oldPgPool = pgPool;
+    pgPool = null;
+    await oldPgPool.end().catch(() => {});
+  }
+}
+
 const DATE_COLUMNS = new Set([
   'waktu',
   'occurred_at',
@@ -303,7 +316,10 @@ const DATE_COLUMNS = new Set([
   'aktivitas_terakhir',
   'kedaluwarsa_mutlak',
   'last_used_at',
-  'opened_at'
+  'opened_at',
+  'kedaluwarsa_pada',
+  'digunakan_pada',
+  'dibatalkan_pada'
 ]);
 
 function normalizeRowDates<T>(rows: T): T {
@@ -338,14 +354,12 @@ function buildPgWriteResult(rows: Array<Record<string, unknown>>, rowCount: numb
   };
 }
 
-const PG_SERIAL_TABLES = [
+export const PG_SERIAL_TABLES = [
   'jenis',
   'produk',
   'atribut',
   'atribut_opsi',
-  'transaksi_detail',
-  'transaksi_audit_trail',
-  'wa_alert_logs'
+  'transaksi_detail'
 ] as const;
 
 export async function syncPostgresSequences(overridePool?: PgPool): Promise<void> {
@@ -424,13 +438,15 @@ export async function initDatabase(options?: {
         password: dbConfig.password,
         database: dbConfig.database,
         max: dbConfig.connectionLimit,
-        connectionTimeoutMillis: 5000
+        connectionTimeoutMillis: 5000,
+        idleTimeoutMillis: 30000,
+        keepAlive: true,
+        options: '-c TimeZone=UTC'
       });
-      testPgPool.on('connect', (client) => {
-        void client.query("SET TIME ZONE 'UTC'");
+      testPgPool.on('error', (err: Error) => {
+        console.error('[FieldOps Database] Error koneksi idle PostgreSQL (dipulihkan otomatis oleh pool):', getErrorMessage(err));
       });
       const client = await testPgPool.connect();
-      await client.query("SET TIME ZONE 'UTC'");
       await client.query('SELECT 1');
       client.release();
 
@@ -595,7 +611,6 @@ export async function runTransaction<T>(
 ): Promise<T> {
   if (isSqlDbActive && activeDriver === 'postgres' && pgPool) {
     const client = await pgPool.connect();
-    await client.query("SET TIME ZONE 'UTC'");
     await client.query('BEGIN');
     try {
       const result = await callback({

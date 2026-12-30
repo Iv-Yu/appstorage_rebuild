@@ -25,6 +25,7 @@ function assert(condition: boolean, testName: string) {
 // Mock Response Helper untuk simulasi Middleware Express
 function createMockRes() {
   const res: any = {};
+  res.locals = {};
   res.statusCode = 200;
   res.body = null;
   res.status = (code: number) => {
