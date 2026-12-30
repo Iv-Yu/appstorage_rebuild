@@ -97,7 +97,10 @@ async function runTests() {
       '127.0.0.1',
       'test-agent'
     );
-    const adminBearer = { Authorization: `Bearer ${devSess.accessToken}` };
+    const adminBearer = {
+      Authorization: `Bearer ${devSess.accessToken}`,
+      'X-Device-Id': devSess.deviceId
+    };
 
     // 1. Seed catalog + stock (non-SN and physical SN directly on Produk)
     console.log('[1] Seed Katalog (Quantity & Physical Serial Number):');
@@ -117,13 +120,17 @@ async function runTests() {
       },
       devId
     );
+    await executeQuery(
+      'UPDATE produk SET sumber_id = ?, mode_stok = ?, pola_id = ? WHERE id = ?',
+      ['tanpa_id', 'jumlah', null, prodBulk.id]
+    );
     const prodSn = await CatalogService.createProduk(
       {
         jenis_id: cat.id,
         nama: `ONT ZTE ${suffix}`,
         kategori: 'fast_moving',
         tipe_stok: 'unit',
-        sumber_id: 'manual',
+        sumber_id: 'scan_sn',
         mode_stok: 'per_id',
         prefix_id: `ONT-${suffix}`,
       },

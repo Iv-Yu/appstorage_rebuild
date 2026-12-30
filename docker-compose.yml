@@ -67,6 +67,8 @@ services:
     environment:
       PORT: 3000
       NODE_ENV: production
+      TZ: ${TZ:-UTC}
+      ALLOW_FRAME_ANCESTORS: ${ALLOW_FRAME_ANCESTORS:-}
       # TRUST_PROXY=1 memercayai 1 hop proxy (cloudflared) agar cookie Secure & rate limit IP asli berfungsi
       TRUST_PROXY: ${TRUST_PROXY:-1}
       DB_CLIENT: ${DB_CLIENT:-postgres}

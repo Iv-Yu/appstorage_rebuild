@@ -4,6 +4,19 @@
 
 Semua perubahan penting dan riwayat rilis proyek **FieldOps IT** dicatat secara kronologis dalam file ini.
 
+## 🛠️ [Belum Dirilis] — Stabilitas Pool PostgreSQL, Shutdown Bertahap, & Perbaikan Cooldown WA/OTP - 2026-12-29
+### Diperbaiki
+- **Stabilitas Koneksi & Pool PostgreSQL** (`backend/src/db/database.ts`):
+  - Menambahkan handler `testPgPool.on('error', ...)` sebelum `connect()` agar pemutusan koneksi idle (seperti `57P01`) tidak memicu *unhandled error event* yang menjatuhkan proses Node.js.
+  - Menambahkan `idleTimeoutMillis: 30000`, `keepAlive: true`, dan `options: '-c TimeZone=UTC'` pada `PgPool`, serta menghapus query paralel `void client.query("SET TIME ZONE 'UTC'")` di event `on('connect')` (beserta query duplikat di `initDatabase()` dan `runTransaction()`) untuk menghilangkan `DeprecationWarning` `pg@9.0` dan potensi *race condition* timezone.
+  - Menambahkan `closeDatabase()` dan menghapus dua nama tabel usang (`transaksi_audit_trail`, `wa_alert_logs`) dari `PG_SERIAL_TABLES` agar `syncPostgresSequences()` tidak memicu error `relation ... does not exist` di log PostgreSQL setiap startup.
+  - Melengkapi `DATE_COLUMNS` dengan kolom waktu OTP (`kedaluwarsa_pada`, `digunakan_pada`, `dibatalkan_pada`).
+- **Graceful Shutdown Server** (`backend/src/server.ts`): Menambahkan penanganan `SIGTERM`/`SIGINT` untuk menutup HTTP server dan koneksi pool database secara bertahap (batas fallback 10 detik) serta mencatat jumlah tugas antrean WA yang masih tertunda. Tetap mempertahankan label database dinamis `getDbRuntimeStatus()` pada `/api/health`.
+- **Cooldown Uji WA & Proteksi Status Gateway OTP** (`backend/src/services/whatsappAlertService.ts`):
+  - `sendTestMessage()` kini hanya memperbarui `last_sent_at` (cooldown) ketika pengiriman berhasil sehingga kegagalan uji tidak mengunci pengiriman selama 15 menit.
+  - Respons HTTP `404` dari Zidnz (nomor tujuan tidak terdaftar di WhatsApp) tidak lagi memicu `lastGatewayFailure` yang memblokir permintaan OTP selama 5 menit.
+- **Konfigurasi Environment Docker** (`docker-compose.yml`): Menambahkan kembali `TZ` dan `ALLOW_FRAME_ANCESTORS` pada `backend.environment` sambil mempertahankan seluruh konfigurasi dual-profile PostgreSQL/MariaDB, `cloudflared`, dan `dozzle`.
+
 ## 🐳 [Belum Dirilis] — Konfigurasi Docker Compose Dual-Profile (PostgreSQL Default) - 2026-12-28
 ### Diubah & Ditambah
 - **`docker-compose.yml` dual-profile**: Layanan **PostgreSQL 16 Alpine** (`profiles: ["postgres"]`, default `COMPOSE_PROFILES=postgres`, UTC) dan **MariaDB 11.4 LTS** (`profiles: ["mariadb"]`, opsional) dengan `depends_on` kondisional (`required: false`), `cloudflared` aktif otomatis setelah `backend` sehat, `TRUST_PROXY=1`, serta penerusan seluruh variabel lingkungan (`DB_CLIENT`, `DEMO_MODE`, `LOG_DEBUG`, `CLOUDFLARE_PUBLIC_URL`, dan konfigurasi WhatsApp dual-gateway). Port database tetap diikat ke `127.0.0.1` dan `DB_ROOT_PASSWORD` tidak lagi memblokir startup PostgreSQL.

@@ -118,13 +118,17 @@ async function runTests() {
       },
       devId
     );
+    await executeQuery(
+      'UPDATE produk SET sumber_id = ?, mode_stok = ?, pola_id = ? WHERE id = ?',
+      ['tanpa_id', 'jumlah', null, prodBulk.id]
+    );
     const prodSn = await CatalogService.createProduk(
       {
         jenis_id: cat.id,
         nama: `CableOnt SN ${suffix}`,
         kategori: 'fast_moving',
         tipe_stok: 'unit',
-        sumber_id: 'manual',
+        sumber_id: 'scan_sn',
         mode_stok: 'per_id',
         prefix_id: `SNV-${suffix}`,
       },
@@ -222,7 +226,7 @@ async function runTests() {
 
     // 3b. Multi-token Modem/ZTE search regression test
     const modemCat = await CatalogService.createJenis(
-      { nama: `Modem-${suffix}`, sumber_id_bawaan: 'manual' },
+      { nama: `Modem-${suffix}`, sumber_id_bawaan: 'scan_sn' },
       devId
     );
     const modemProd = await CatalogService.createProduk(
@@ -231,7 +235,7 @@ async function runTests() {
         nama: `Modem GPON ZTE F670L ${suffix}`,
         kategori: 'fast_moving',
         tipe_stok: 'unit',
-        sumber_id: 'manual',
+        sumber_id: 'scan_sn',
         mode_stok: 'per_id',
         prefix_id: `MDM-ZTE-${suffix}`,
       },

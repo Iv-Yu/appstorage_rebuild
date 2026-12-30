@@ -746,6 +746,7 @@ export class WhatsappAlertService {
     let waitedForTyping = false;
     let lastHttpStatus: number | undefined;
     let stoppedOnTimeout = false;
+    let stoppedOnInvalidTarget = false;
 
     for (const gw of activeGateways) {
       // Untuk provider non-Fonnte/non-Zidnz (Wablas / Webhook), lakukan jeda ketikan di antrean backend sekali saja
@@ -776,6 +777,7 @@ export class WhatsappAlertService {
         }
         if (gw.provider === 'zidnz' && (res.isTimeout || res.httpStatus === 404)) {
           stoppedOnTimeout = Boolean(res.isTimeout);
+          stoppedOnInvalidTarget = res.httpStatus === 404 && !res.isTimeout;
           break;
         }
       } catch (err: unknown) {
@@ -784,7 +786,10 @@ export class WhatsappAlertService {
     }
 
     const finalDetails = attemptLogs.join(' -> Failover -> ');
-    this.recordGatewayHealth(false, finalDetails);
+    // Nomor tujuan tidak terdaftar (HTTP 404 Zidnz) bukan gangguan gateway; jangan blokir OTP 5 menit
+    if (!stoppedOnInvalidTarget) {
+      this.recordGatewayHealth(false, finalDetails);
+    }
     return {
       success: false,
       details: finalDetails,
@@ -1953,11 +1958,13 @@ export class WhatsappAlertService {
       typingWpm: typingPlan.wpm
     });
 
-    localWaConfig.lastSentAt = new Date().toISOString();
-    try {
-      await executeQuery("UPDATE wa_config SET last_sent_at = CURRENT_TIMESTAMP WHERE id = 'main'");
-    } catch {
-      // Memory store fallback
+    if (result.success) {
+      localWaConfig.lastSentAt = new Date().toISOString();
+      try {
+        await executeQuery("UPDATE wa_config SET last_sent_at = CURRENT_TIMESTAMP WHERE id = 'main'");
+      } catch {
+        // Memory store fallback
+      }
     }
 
     await this.recordExternalDeliveryLog({

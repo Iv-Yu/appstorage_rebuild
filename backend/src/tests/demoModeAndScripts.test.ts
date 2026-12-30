@@ -175,8 +175,14 @@ async function runTests() {
       'test-agent'
     );
 
-    const devBearer = { Authorization: `Bearer ${devSess.accessToken}` };
-    const adminBearer = { Authorization: `Bearer ${admSess.accessToken}` };
+    const devBearer = {
+      Authorization: `Bearer ${devSess.accessToken}`,
+      'X-Device-Id': devSess.deviceId
+    };
+    const adminBearer = {
+      Authorization: `Bearer ${admSess.accessToken}`,
+      'X-Device-Id': admSess.deviceId
+    };
 
     // 1. Create real (is_demo = 0) records while DEMO_MODE = false
     console.log('\n[1] Membuat Data Nyata (is_demo = 0) saat DEMO_MODE = false:');

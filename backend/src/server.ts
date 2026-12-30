@@ -8,7 +8,8 @@ process.env.TZ = 'UTC';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import { PROJECT_ROOT_DIR, getDbRuntimeStatus, initDatabase, loadLayeredEnv } from './db/database';
+import { PROJECT_ROOT_DIR, closeDatabase, getDbRuntimeStatus, initDatabase, loadLayeredEnv } from './db/database';
+import { whatsappDeliveryQueue } from './integrations/whatsapp/typingQueue';
 import { authenticate, verifyCookieOrigin } from './middleware/authMiddleware';
 import { applySecurityHeaders } from './middleware/securityHeaders';
 import { apiErrorLogger, apiNotFoundLogger, attachRequestContext } from './middleware/requestLogger';
@@ -170,9 +171,40 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`[FieldOps IT Server] Berjalan pada http://0.0.0.0:${PORT} (TZ: ${process.env.TZ}, Mode: ${isProduction ? 'Production' : 'Development'})`);
   });
+
+  let isShuttingDown = false;
+  const handleShutdown = (signal: string) => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+
+    const pendingWa = whatsappDeliveryQueue.getPendingCount();
+    console.log(
+      `[FieldOps IT Server] Menerima ${signal}, menutup server secara bertahap...${pendingWa > 0 ? ` (${pendingWa} tugas antrean WA masih menunggu)` : ''}`
+    );
+
+    const forceTimer = setTimeout(() => {
+      console.error('[FieldOps IT Server] Shutdown melewati batas 10 detik, keluar paksa.');
+      process.exit(1);
+    }, 10_000);
+    forceTimer.unref();
+
+    server.close(async (closeErr) => {
+      if (closeErr) {
+        console.error('[FieldOps IT Server] Gagal menutup HTTP server:', closeErr);
+      }
+      await closeDatabase().catch((dbErr: unknown) => {
+        console.error('[FieldOps Database] Gagal menutup koneksi pool saat shutdown:', dbErr);
+      });
+      clearTimeout(forceTimer);
+      process.exit(closeErr ? 1 : 0);
+    });
+  };
+
+  process.once('SIGTERM', () => handleShutdown('SIGTERM'));
+  process.once('SIGINT', () => handleShutdown('SIGINT'));
 }
 
 startServer().catch(err => {

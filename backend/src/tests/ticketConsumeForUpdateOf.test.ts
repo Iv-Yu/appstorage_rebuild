@@ -231,6 +231,10 @@ async function runTests(): Promise<void> {
       },
       devId
     );
+    await executeQuery(
+      'UPDATE produk SET sumber_id = ?, mode_stok = ?, pola_id = ? WHERE id = ?',
+      ['tanpa_id', 'jumlah', null, prodQty.id]
+    );
     await StockService.inputStokJumlah({ produk_id: prodQty.id, box_id: boxA.id, jumlah: 10, user_id: devId });
     await StockService.inputStokJumlah({ produk_id: prodQty.id, box_id: boxB.id, jumlah: 5, user_id: devId });
 
